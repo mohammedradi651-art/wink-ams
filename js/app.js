@@ -28,6 +28,35 @@ const adminCategoriesList = document.getElementById("adminCategoriesList");
 
 const ADMIN_PIN = "5588";
 const CACHE_KEY = "wenak_menu_cache_v1";
+
+function openMenuDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open("wenak_ams_idb", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("kv");
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbGet(key) {
+  try {
+    const db = await openMenuDB();
+    return await new Promise((resolve) => {
+      const tx = db.transaction("kv", "readonly");
+      const r = tx.objectStore("kv").get(key);
+      r.onsuccess = () => resolve(r.result || null);
+      r.onerror = () => resolve(null);
+    });
+  } catch { return null; }
+}
+
+async function idbSet(key, val) {
+  try {
+    const db = await openMenuDB();
+    const tx = db.transaction("kv", "readwrite");
+    tx.objectStore("kv").put(val, key);
+  } catch {}
+}
 let selectedCategory = "الوجبات";
 let toastTimer;
 let cachedCategories = [];
@@ -224,6 +253,7 @@ async function loadFromSupabase() {
     try {
       localStorage.setItem(CACHE_KEY, JSON.stringify({ categories: cachedCategories, items: cachedItems }));
     } catch {}
+    idbSet(CACHE_KEY, { categories: cachedCategories, items: cachedItems });
     return true;
   } catch (err) {
     console.error(err);
@@ -683,12 +713,14 @@ window.deleteItem = async (id) => {
   }
 };
 
-function loadFromLocalCache() {
+async function loadFromLocalCache() {
   try {
-    const raw = localStorage.getItem(CACHE_KEY);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed.categories) && Array.isArray(parsed.items)) {
+    let parsed = await idbGet(CACHE_KEY);
+    if (!parsed) {
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (raw) parsed = JSON.parse(raw);
+    }
+    if (parsed && Array.isArray(parsed.categories) && Array.isArray(parsed.items) && parsed.categories.length) {
       cachedCategories = parsed.categories;
       cachedItems = parsed.items;
       renderCategories(cachedCategories);
@@ -716,7 +748,7 @@ async function init() {
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
-  const hasCache = loadFromLocalCache();
+  const hasCache = await loadFromLocalCache();
   if (!hasCache) renderSkeleton();
   await loadFromSupabase();
   if (typeof menuLoader !== "undefined" && menuLoader) menuLoader.hidden = true;
