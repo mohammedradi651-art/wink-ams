@@ -16,7 +16,11 @@ const adminModal = document.getElementById("adminModal");
 const closeAdminModal = document.getElementById("closeAdminModal");
 const itemCategorySelect = document.getElementById("itemCategory");
 const adminCategoryPills = document.getElementById("adminCategoryPills");
+const bulkMoveBar = document.getElementById("bulkMoveBar");
+const bulkMoveCount = document.getElementById("bulkMoveCount");
+const bulkMoveTargets = document.getElementById("bulkMoveTargets");
 let selectedAdminCatId = null;
+let selectedItemIds = new Set();
 const addItemForm = document.getElementById("addItemForm");
 const addCategoryForm = document.getElementById("addCategoryForm");
 const adminItemsList = document.getElementById("adminItemsList");
@@ -164,13 +168,57 @@ async function loadFromSupabase() {
   }
 }
 
+function updateBulkMoveBar() {
+  const count = selectedItemIds.size;
+  if (!count) {
+    bulkMoveBar.hidden = true;
+    return;
+  }
+  bulkMoveBar.hidden = false;
+  bulkMoveCount.textContent = `نقل (${count}) إلى قسم:`;
+  bulkMoveTargets.innerHTML = cachedCategories
+    .filter((c) => c.id !== selectedAdminCatId)
+    .map((c) => `<button type="button" class="admin-cat-pill" onclick="moveSelectedToCategory(${c.id})">${c.name}</button>`)
+    .join("");
+}
+
+window.toggleSelectItem = (id, checked) => {
+  if (checked) selectedItemIds.add(id);
+  else selectedItemIds.delete(id);
+  updateBulkMoveBar();
+};
+
+window.moveSelectedToCategory = async (targetCatId) => {
+  if (!selectedItemIds.size) return;
+  const ids = Array.from(selectedItemIds).join(",");
+  const cfg = window.SUPABASE_CONFIG;
+  const res = await fetch(`${cfg.url}/rest/v1/menu_items?id=in.(${ids})`, {
+    method: "PATCH",
+    headers: getSupabaseHeaders({ "Content-Type": "application/json", Prefer: "return=minimal" }),
+    body: JSON.stringify({ category_id: targetCatId })
+  });
+  if (res.ok) {
+    const movedCount = selectedItemIds.size;
+    selectedItemIds.clear();
+    updateBulkMoveBar();
+    showToast(`تم نقل ${movedCount} صنف بنجاح ✓`);
+    await loadFromSupabase();
+  } else {
+    showToast("تعذر نقل الأصناف");
+  }
+};
+
 function renderAdminItemsList() {
   const catItems = cachedItems.filter((item) => item.category_id === selectedAdminCatId);
   adminItemsList.innerHTML = catItems
     .map(
       (item, idx) => `
       <div class="admin-row">
-        <div class="admin-row-info"><img src="${item.image_url}" alt=""><span>${item.name} — ${Number(item.price)} ريال</span></div>
+        <div class="admin-row-info">
+          <input type="checkbox" class="admin-item-check" ${selectedItemIds.has(item.id) ? "checked" : ""} onchange="toggleSelectItem(${item.id}, this.checked)">
+          <img src="${item.image_url}" alt="">
+          <span>${item.name} — ${Number(item.price)} ريال</span>
+        </div>
         <div class="admin-actions">
           <button type="button" class="admin-move-btn" onclick="moveItem(${item.id}, -1)" ${idx === 0 ? "disabled" : ""} title="تقديم">▲</button>
           <button type="button" class="admin-move-btn" onclick="moveItem(${item.id}, 1)" ${idx === catItems.length - 1 ? "disabled" : ""} title="تأخير">▼</button>
@@ -198,6 +246,8 @@ function renderAdminData() {
   adminCategoryPills.querySelectorAll(".admin-cat-pill").forEach((btn) => {
     btn.addEventListener("click", () => {
       selectedAdminCatId = Number(btn.dataset.catId);
+      selectedItemIds.clear();
+      updateBulkMoveBar();
       itemCategorySelect.value = String(selectedAdminCatId);
       adminCategoryPills.querySelectorAll(".admin-cat-pill").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");

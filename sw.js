@@ -1,4 +1,4 @@
-const CACHE_NAME = "wenak-ams-v8";
+const CACHE_NAME = "wenak-ams-v9";
 const APP_SHELL = [
   "./",
   "./index.html",

@@ -179,6 +179,10 @@ button { cursor: pointer; }
   60% { opacity:1; }
   100% { transform:translateX(-8px); opacity:0; }
 }
+.bulk-move-bar[hidden] { display:none; }
+.bulk-move-bar { display:flex; flex-direction:column; gap:8px; padding:10px; margin-bottom:10px; border-radius:14px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.22); }
+.bulk-move-bar > span { font-size:12.5px; font-weight:700; color:#fde68a; }
+.admin-item-check { width:18px; height:18px; accent-color:#ff3642; cursor:pointer; flex-shrink:0; }
 .admin-del { border:1px solid rgba(248,113,113,.45); background:rgba(239,68,68,.22); color:#fecaca; border-radius:10px; padding:6px 10px; font-size:12.5px; font-weight:600; cursor:pointer; }
 .toast { z-index:9999 !important; }
 .brand-logo { width:76px; height:76px; object-fit:contain; display:block; margin:0 auto 4px; filter:drop-shadow(0 6px 14px rgba(0,0,0,.35)); }
