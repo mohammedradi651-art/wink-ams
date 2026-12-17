@@ -1,7 +1,8 @@
-const CACHE_NAME = "wenak-ams-v12";
+const CACHE_NAME = "wenak-ams-v13";
 const APP_SHELL = [
   "./",
   "./index.html",
+  "./manifest.json",
   "./css/style.css",
   "./js/supabase-config.js",
   "./js/app.js",
@@ -43,4 +44,41 @@ self.addEventListener("fetch", (event) => {
       })
     );
   }
+});
+
+self.addEventListener("push", (event) => {
+  let data = {
+    title: "وينك امس",
+    body: "حياكم الله في مطعم وينك امس 🍽️",
+    icon: "./images/bg.jpg",
+    badge: "./images/logo.png",
+    url: "./"
+  };
+  try {
+    if (event.data) data = { ...data, ...event.data.json() };
+  } catch {}
+
+  event.waitUntil(
+    self.registration.showNotification(data.title, {
+      body: data.body,
+      icon: data.icon || "./images/bg.jpg",
+      badge: data.badge || "./images/logo.png",
+      dir: "rtl",
+      lang: "ar",
+      data: { url: data.url || "./" }
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const targetUrl = event.notification.data?.url || "./";
+  event.waitUntil(
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if ("focus" in client) return client.focus();
+      }
+      return clients.openWindow(targetUrl);
+    })
+  );
 });

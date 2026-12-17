@@ -11,7 +11,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=12">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body>
   <div class="page-glow"></div>
@@ -74,6 +75,7 @@
       <div class="admin-tabs">
         <button type="button" class="admin-tab active" data-tab="itemsTab">الأصناف</button>
         <button type="button" class="admin-tab" data-tab="categoriesTab">الأقسام</button>
+        <button type="button" class="admin-tab" data-tab="notificationsTab">الإشعارات</button>
       </div>
 
       <div id="itemsTab" class="admin-panel">
@@ -114,11 +116,37 @@
         </form>
         <div class="admin-list" id="adminCategoriesList"></div>
       </div>
+
+      <div id="notificationsTab" class="admin-panel" hidden>
+        <form id="notifSettingsForm" class="admin-form">
+          <div class="admin-subtitle">الإشعار التلقائي اليومي</div>
+          <input id="notifTitle" type="text" placeholder="عنوان الإشعار التلقائي" required>
+          <input id="notifBody" type="text" placeholder="نص الإشعار التلقائي" required>
+          <div class="notif-time-row">
+            <label for="notifTime">وقت الإرسال:</label>
+            <input id="notifTime" type="time" value="18:00" required>
+            <label class="notif-toggle"><input id="notifEnabled" type="checkbox" checked> مفعّل</label>
+          </div>
+          <button type="submit" class="admin-btn">حفظ إعدادات الإشعار التلقائي</button>
+        </form>
+
+        <form id="instantNotifForm" class="admin-form" style="margin-top:14px;">
+          <div class="admin-subtitle">إرسال إشعار فوري لجميع العملاء</div>
+          <input id="instantNotifTitle" type="text" placeholder="عنوان الإشعار الفوري" required>
+          <input id="instantNotifBody" type="text" placeholder="نص الإشعار الفوري" required>
+          <button type="submit" class="admin-btn">إرسال الإشعار الآن</button>
+        </form>
+      </div>
     </div>
+  </div>
+
+  <div class="pwa-actions" id="pwaActions" hidden>
+    <button type="button" id="installAppBtn" class="pwa-pill" hidden>📲 تثبيت التطبيق</button>
+    <button type="button" id="enablePushBtn" class="pwa-pill" hidden>🔔 تفعيل الإشعارات</button>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="js/supabase-config.js"></script>
-  <script src="js/app.js?v=12"></script>
+  <script src="js/app.js?v=13"></script>
 </body>
 </html>
