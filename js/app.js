@@ -1,4 +1,5 @@
 const categoriesContainer = document.getElementById("categories");
+const catScrollHint = document.getElementById("catScrollHint");
 const foodGrid = document.getElementById("foodGrid");
 const searchInput = document.getElementById("searchInput");
 const emptyState = document.getElementById("emptyState");
@@ -94,6 +95,9 @@ function showToast(message) {
 
 function renderCategories(categories) {
   categoriesContainer.innerHTML = "";
+  const isScrollable = categories.length > 4;
+  categoriesContainer.classList.toggle("is-scrollable", isScrollable);
+  if (catScrollHint) catScrollHint.hidden = !isScrollable;
   if (!categories.length) return;
   categories.forEach((cat, index) => {
     const btn = document.createElement("button");
