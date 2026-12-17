@@ -198,7 +198,7 @@ button { cursor: pointer; }
 .notif-time-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:13px; }
 .notif-time-row input[type="time"] { width:auto; flex:1; min-width:110px; }
 .notif-toggle { display:flex; align-items:center; gap:6px; cursor:pointer; }
-.pwa-actions { position:fixed; top:14px; left:14px; z-index:40; display:flex; flex-direction:row; gap:8px; }
+.pwa-actions { position:absolute; top:14px; left:14px; z-index:40; display:flex; flex-direction:row; gap:8px; }
 .pwa-icon-btn { width:38px; height:38px; border-radius:12px; border:1px solid rgba(255,255,255,.32); background:rgba(255,255,255,.14); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); color:#fff; display:grid; place-items:center; cursor:pointer; transition:.25s; box-shadow:0 4px 12px rgba(0,0,0,.2); }
 .pwa-icon-btn svg { animation:iconFloat 2.4s ease-in-out infinite; }
 .pwa-icon-btn.is-active { border-color:rgba(52,211,153,.7); background:rgba(16,185,129,.28); color:#a7f3d0; }
