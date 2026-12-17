@@ -670,14 +670,18 @@ const notifSettingsForm = document.getElementById("notifSettingsForm");
 const instantNotifForm = document.getElementById("instantNotifForm");
 
 let deferredInstallPrompt = null;
+let isAppInstalled = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 
 function updatePwaActionsVisibility() {
-  if (!pwaActions) return;
-  const showInstall = Boolean(deferredInstallPrompt);
-  const showPush = "Notification" in window && "PushManager" in window && Notification.permission === "default";
-  if (installAppBtn) installAppBtn.hidden = !showInstall;
-  if (enablePushBtn) enablePushBtn.hidden = !showPush;
-  pwaActions.hidden = !showInstall && !showPush;
+  if (enablePushBtn) {
+    const granted = "Notification" in window && Notification.permission === "granted";
+    enablePushBtn.classList.toggle("is-active", granted);
+    enablePushBtn.title = granted ? "الإشعارات مفعّلة ✓" : "تفعيل الإشعارات";
+  }
+  if (installAppBtn) {
+    installAppBtn.classList.toggle("is-active", isAppInstalled);
+    installAppBtn.title = isAppInstalled ? "التطبيق مثبّت ✓" : "تثبيت التطبيق";
+  }
 }
 
 window.addEventListener("beforeinstallprompt", (e) => {
@@ -688,17 +692,26 @@ window.addEventListener("beforeinstallprompt", (e) => {
 
 window.addEventListener("appinstalled", () => {
   deferredInstallPrompt = null;
+  isAppInstalled = true;
   updatePwaActionsVisibility();
   showToast("تم تثبيت التطبيق بنجاح ✓");
 });
 
 if (installAppBtn) {
   installAppBtn.addEventListener("click", async () => {
-    if (!deferredInstallPrompt) return;
-    deferredInstallPrompt.prompt();
-    const { outcome } = await deferredInstallPrompt.userChoice;
-    if (outcome === "accepted") deferredInstallPrompt = null;
-    updatePwaActionsVisibility();
+    if (isAppInstalled) return showToast("التطبيق مثبّت بالفعل ✓");
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === "accepted") {
+        deferredInstallPrompt = null;
+        isAppInstalled = true;
+      }
+      updatePwaActionsVisibility();
+    } else {
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      showToast(isIos ? "للتثبيت: اضغط مشاركة ← إضافة للشاشة الرئيسية" : "للتثبيت: من قائمة المتصفح اختر تثبيت التطبيق");
+    }
   });
 }
 
@@ -739,7 +752,12 @@ async function subscribeCustomerPush() {
 }
 
 if (enablePushBtn) {
-  enablePushBtn.addEventListener("click", subscribeCustomerPush);
+  enablePushBtn.addEventListener("click", () => {
+    if ("Notification" in window && Notification.permission === "granted") {
+      return showToast("الإشعارات مفعّلة بالفعل ✓");
+    }
+    subscribeCustomerPush();
+  });
 }
 
 updatePwaActionsVisibility();
