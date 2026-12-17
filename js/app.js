@@ -147,6 +147,23 @@ async function loadFromSupabase() {
 
   try {
     const headers = getSupabaseHeaders();
+    // المرحلة 1: جلب النصوص والأسعار بسرعة البرق (~5 KB) بدون الصور
+    const [catFastRes, itemsFastRes] = await Promise.all([
+      fetch(`${cfg.url}/rest/v1/categories?select=id,name,sort_order&order=sort_order.asc,id.asc`, { headers }),
+      fetch(`${cfg.url}/rest/v1/menu_items?select=id,name,price,category_id,sort_order,categories(name)&is_available=eq.true&order=sort_order.asc,id.asc`, { headers })
+    ]);
+
+    if (catFastRes.ok && itemsFastRes.ok) {
+      const [fastCats, fastItems] = await Promise.all([catFastRes.json(), itemsFastRes.json()]);
+      if (!cachedCategories.length) {
+        cachedCategories = fastCats.map((c) => ({ ...c, image_url: "" }));
+        cachedItems = fastItems.map((i) => ({ ...i, image_url: "" }));
+        renderCategories(cachedCategories);
+        renderMenuItems(cachedItems);
+      }
+    }
+
+    // المرحلة 2: جلب الصور في الخلفية
     const [catRes, itemsRes] = await Promise.all([
       fetch(`${cfg.url}/rest/v1/categories?select=*&order=sort_order.asc,id.asc`, { headers }),
       fetch(`${cfg.url}/rest/v1/menu_items?select=*,categories(name)&is_available=eq.true&order=sort_order.asc,id.asc`, { headers })
@@ -744,6 +761,9 @@ async function subscribeCustomerPush() {
   const cfg = window.SUPABASE_CONFIG;
   if (!cfg?.vapidPublicKey) {
     return showToast("أضف vapidPublicKey في supabase-config.js أولاً");
+  }
+  if (Notification.permission === "denied") {
+    return showToast("الإشعارات محظورة — فعّلها من أيقونة القفل بجانب الرابط");
   }
   const permission = await Notification.requestPermission();
   updatePwaActionsVisibility();
