@@ -14,6 +14,8 @@ const pinInput = document.getElementById("pinInput");
 const adminModal = document.getElementById("adminModal");
 const closeAdminModal = document.getElementById("closeAdminModal");
 const itemCategorySelect = document.getElementById("itemCategory");
+const adminCategoryPills = document.getElementById("adminCategoryPills");
+let selectedAdminCatId = null;
 const addItemForm = document.getElementById("addItemForm");
 const addCategoryForm = document.getElementById("addCategoryForm");
 const adminItemsList = document.getElementById("adminItemsList");
@@ -158,10 +160,46 @@ async function loadFromSupabase() {
   }
 }
 
-function renderAdminData() {
-  itemCategorySelect.innerHTML = cachedCategories
-    .map((c) => `<option value="${c.id}">${c.name}</option>`)
+function renderAdminItemsList() {
+  const catItems = cachedItems.filter((item) => item.category_id === selectedAdminCatId);
+  adminItemsList.innerHTML = catItems
+    .map(
+      (item, idx) => `
+      <div class="admin-row">
+        <div class="admin-row-info"><img src="${item.image_url}" alt=""><span>${item.name} — ${Number(item.price)} ريال</span></div>
+        <div class="admin-actions">
+          <button type="button" class="admin-move-btn" onclick="moveItem(${item.id}, -1)" ${idx === 0 ? "disabled" : ""} title="تقديم">▲</button>
+          <button type="button" class="admin-move-btn" onclick="moveItem(${item.id}, 1)" ${idx === catItems.length - 1 ? "disabled" : ""} title="تأخير">▼</button>
+          <button type="button" class="admin-edit-btn" onclick="editItem(${item.id})">تعديل</button>
+          <button type="button" class="admin-del" onclick="deleteItem(${item.id})">حذف</button>
+        </div>
+      </div>`
+    )
     .join("");
+}
+
+function renderAdminData() {
+  if (!cachedCategories.length) return;
+  if (!selectedAdminCatId || !cachedCategories.some((c) => c.id === selectedAdminCatId)) {
+    selectedAdminCatId = cachedCategories[0].id;
+  }
+  itemCategorySelect.value = String(selectedAdminCatId);
+
+  adminCategoryPills.innerHTML = cachedCategories
+    .map(
+      (c) => `<button type="button" class="admin-cat-pill ${c.id === selectedAdminCatId ? "active" : ""}" data-cat-id="${c.id}">${c.name}</button>`
+    )
+    .join("");
+
+  adminCategoryPills.querySelectorAll(".admin-cat-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedAdminCatId = Number(btn.dataset.catId);
+      itemCategorySelect.value = String(selectedAdminCatId);
+      adminCategoryPills.querySelectorAll(".admin-cat-pill").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderAdminItemsList();
+    });
+  });
 
   adminCategoriesList.innerHTML = cachedCategories
     .map(
@@ -176,20 +214,7 @@ function renderAdminData() {
     )
     .join("");
 
-  adminItemsList.innerHTML = cachedItems
-    .map(
-      (item, idx) => `
-      <div class="admin-row">
-        <div class="admin-row-info"><img src="${item.image_url}" alt=""><span>${item.name} — ${Number(item.price)} ريال</span></div>
-        <div class="admin-actions">
-          <button type="button" class="admin-move-btn" onclick="moveItem(${item.id}, -1)" ${idx === 0 ? "disabled" : ""} title="تقديم">▲</button>
-          <button type="button" class="admin-move-btn" onclick="moveItem(${item.id}, 1)" ${idx === cachedItems.length - 1 ? "disabled" : ""} title="تأخير">▼</button>
-          <button type="button" class="admin-edit-btn" onclick="editItem(${item.id})">تعديل</button>
-          <button type="button" class="admin-del" onclick="deleteItem(${item.id})">حذف</button>
-        </div>
-      </div>`
-    )
-    .join("");
+  renderAdminItemsList();
 }
 
 function fileToDataUrl(file) {
@@ -340,7 +365,11 @@ window.editItem = (id) => {
   if (!item) return;
   editingItemId = id;
   editingItemCurrentImage = item.image_url;
+  selectedAdminCatId = item.category_id;
   itemCategorySelect.value = String(item.category_id);
+  adminCategoryPills.querySelectorAll(".admin-cat-pill").forEach((b) => {
+    b.classList.toggle("active", Number(b.dataset.catId) === selectedAdminCatId);
+  });
   document.getElementById("itemName").value = item.name;
   document.getElementById("itemPrice").value = item.price;
   document.getElementById("itemImageFile").value = "";
@@ -426,14 +455,17 @@ window.deleteCategory = async (id) => {
 };
 
 window.moveItem = async (id, direction) => {
-  const idx = cachedItems.findIndex((i) => i.id === id);
+  const catItems = cachedItems.filter((i) => i.category_id === selectedAdminCatId);
+  const idx = catItems.findIndex((i) => i.id === id);
   const targetIdx = idx + direction;
-  if (idx < 0 || targetIdx < 0 || targetIdx >= cachedItems.length) return;
+  if (idx < 0 || targetIdx < 0 || targetIdx >= catItems.length) return;
 
-  const current = cachedItems[idx];
-  const target = cachedItems[targetIdx];
-  const currentOrder = idx + 1;
-  const targetOrder = targetIdx + 1;
+  const current = catItems[idx];
+  const target = catItems[targetIdx];
+  const currentOrder = current.sort_order ?? idx + 1;
+  const targetOrder = target.sort_order ?? targetIdx + 1;
+  const finalCurrentOrder = currentOrder === targetOrder ? targetIdx + 1 : targetOrder;
+  const finalTargetOrder = currentOrder === targetOrder ? idx + 1 : currentOrder;
 
   const cfg = window.SUPABASE_CONFIG;
   const headers = getSupabaseHeaders({ "Content-Type": "application/json", Prefer: "return=minimal" });
@@ -442,12 +474,12 @@ window.moveItem = async (id, direction) => {
     fetch(`${cfg.url}/rest/v1/menu_items?id=eq.${current.id}`, {
       method: "PATCH",
       headers,
-      body: JSON.stringify({ sort_order: targetOrder })
+      body: JSON.stringify({ sort_order: finalCurrentOrder })
     }),
     fetch(`${cfg.url}/rest/v1/menu_items?id=eq.${target.id}`, {
       method: "PATCH",
       headers,
-      body: JSON.stringify({ sort_order: currentOrder })
+      body: JSON.stringify({ sort_order: finalTargetOrder })
     })
   ]);
 
