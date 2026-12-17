@@ -178,10 +178,12 @@ function renderAdminData() {
 
   adminItemsList.innerHTML = cachedItems
     .map(
-      (item) => `
+      (item, idx) => `
       <div class="admin-row">
         <div class="admin-row-info"><img src="${item.image_url}" alt=""><span>${item.name} — ${Number(item.price)} ريال</span></div>
         <div class="admin-actions">
+          <button type="button" class="admin-move-btn" onclick="moveItem(${item.id}, -1)" ${idx === 0 ? "disabled" : ""} title="تقديم">▲</button>
+          <button type="button" class="admin-move-btn" onclick="moveItem(${item.id}, 1)" ${idx === cachedItems.length - 1 ? "disabled" : ""} title="تأخير">▼</button>
           <button type="button" class="admin-edit-btn" onclick="editItem(${item.id})">تعديل</button>
           <button type="button" class="admin-del" onclick="deleteItem(${item.id})">حذف</button>
         </div>
@@ -420,6 +422,40 @@ window.deleteCategory = async (id) => {
     await loadFromSupabase();
   } else {
     showToast("تعذر حذف القسم");
+  }
+};
+
+window.moveItem = async (id, direction) => {
+  const idx = cachedItems.findIndex((i) => i.id === id);
+  const targetIdx = idx + direction;
+  if (idx < 0 || targetIdx < 0 || targetIdx >= cachedItems.length) return;
+
+  const current = cachedItems[idx];
+  const target = cachedItems[targetIdx];
+  const currentOrder = idx + 1;
+  const targetOrder = targetIdx + 1;
+
+  const cfg = window.SUPABASE_CONFIG;
+  const headers = getSupabaseHeaders({ "Content-Type": "application/json", Prefer: "return=minimal" });
+
+  const [r1, r2] = await Promise.all([
+    fetch(`${cfg.url}/rest/v1/menu_items?id=eq.${current.id}`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({ sort_order: targetOrder })
+    }),
+    fetch(`${cfg.url}/rest/v1/menu_items?id=eq.${target.id}`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({ sort_order: currentOrder })
+    })
+  ]);
+
+  if (r1.ok && r2.ok) {
+    showToast("تم تغيير ترتيب الصنف بنجاح ✓");
+    await loadFromSupabase();
+  } else {
+    showToast("تعذر تغيير الترتيب");
   }
 };
 
