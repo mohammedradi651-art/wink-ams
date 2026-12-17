@@ -1,4 +1,4 @@
-const CACHE_NAME = "wenak-ams-v14";
+const CACHE_NAME = "wenak-ams-v15";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -65,6 +65,9 @@ self.addEventListener("push", (event) => {
       badge: data.badge || "./images/logo.png",
       dir: "rtl",
       lang: "ar",
+      vibrate: [200, 100, 200],
+      tag: "wenak-ams-push",
+      renotify: true,
       data: { url: data.url || "./" }
     })
   );
