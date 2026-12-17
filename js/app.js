@@ -107,7 +107,8 @@ function renderCategories(categories) {
     const btn = document.createElement("button");
     btn.className = `category${index === 0 ? " active" : ""}`;
     btn.dataset.category = cat.name;
-    btn.innerHTML = `<img src="${cat.image_url}" alt="" loading="lazy" decoding="async"><span>${cat.name}</span>`;
+    const imgHtml = cat.image_url ? `<img src="${cat.image_url}" alt="" loading="lazy" decoding="async">` : `<div class="cat-img-placeholder skeleton"></div>`;
+    btn.innerHTML = `${imgHtml}<span>${cat.name}</span>`;
     categoriesContainer.appendChild(btn);
   });
   selectedCategory = categories[0].name;
@@ -122,8 +123,11 @@ function renderMenuItems(items) {
     article.className = "food-card glass";
     article.dataset.category = categoryName;
     article.dataset.name = item.name;
+    const imgHtml = item.image_url
+      ? `<img class="food-image" src="${item.image_url}" alt="${item.name}" loading="lazy" decoding="async">`
+      : `<div class="food-image skeleton"></div>`;
     article.innerHTML = `
-      <img class="food-image" src="${item.image_url}" alt="${item.name}" loading="lazy" decoding="async">
+      ${imgHtml}
       <div class="food-info"><h3>${item.name}</h3><strong class="price">${Number(item.price)} <small>ريال</small></strong></div>
     `;
     foodGrid.appendChild(article);
