@@ -155,9 +155,11 @@ async function loadFromSupabase() {
     if (!catRes.ok || !itemsRes.ok) throw new Error("Supabase fetch failed");
 
     [cachedCategories, cachedItems] = await Promise.all([catRes.json(), itemsRes.json()]);
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ categories: cachedCategories, items: cachedItems }));
     renderCategories(cachedCategories);
     renderMenuItems(cachedItems);
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ categories: cachedCategories, items: cachedItems }));
+    } catch {}
     renderAdminData();
     filterMenu();
     return true;
@@ -276,7 +278,28 @@ function renderAdminData() {
 function fileToDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 700;
+        let { width, height } = img;
+        if (width > maxSide || height > maxSide) {
+          const ratio = Math.min(maxSide / width, maxSide / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL("image/jpeg", 0.82));
+      };
+      img.onerror = () => resolve(reader.result);
+      img.src = reader.result;
+    };
     reader.onerror = reject;
     reader.readAsDataURL(file);
   });
