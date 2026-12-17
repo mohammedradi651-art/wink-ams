@@ -1,4 +1,4 @@
-const CACHE_NAME = "wenak-ams-v18";
+const CACHE_NAME = "wenak-ams-v19";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -66,8 +66,8 @@ self.addEventListener("push", (event) => {
   let data = {
     title: "وينك امس",
     body: "حياكم الله في مطعم وينك امس 🍽️",
-    icon: "./images/bg.jpg",
-    badge: "./images/logo.png",
+    icon: "./images/log.png",
+    badge: "./images/log.png",
     url: "./"
   };
   try {
@@ -77,8 +77,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
-      icon: data.icon || "./images/bg.jpg",
-      badge: data.badge || "./images/logo.png",
+      icon: data.icon || "./images/log.png",
+      badge: data.badge || "./images/log.png",
       dir: "rtl",
       lang: "ar",
       vibrate: [200, 100, 200],

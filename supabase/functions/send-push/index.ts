@@ -56,8 +56,8 @@ serve(async (req) => {
     const payload = JSON.stringify({
       title,
       body: message,
-      icon: "./images/bg.jpg",
-      badge: "./images/logo.png",
+      icon: "./images/log.png",
+      badge: "./images/log.png",
       url: "./",
     });
 
