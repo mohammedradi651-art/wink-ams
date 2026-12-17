@@ -172,8 +172,9 @@ button { cursor: pointer; }
   .categories.is-scrollable .category { flex:0 0 23.5%; min-width:82px; }
 }
 .cat-scroll-hint[hidden] { display:none; }
-.cat-scroll-hint { display:flex; justify-content:center; align-items:center; padding-top:4px; height:16px; }
-.cat-hint-arrows { display:inline-block; font-size:15px; font-weight:800; line-height:1; color:rgba(255,255,255,.85); letter-spacing:2px; animation:catSwipeHint 1.3s ease-in-out infinite; }
+.cat-scroll-hint { display:flex; justify-content:center; align-items:center; gap:6px; padding-top:5px; height:20px; }
+.cat-hint-text { font-size:11.5px; font-weight:600; color:rgba(255,255,255,.88); animation:catSwipeHint 1.6s ease-in-out infinite; }
+.cat-hint-arrows { display:inline-flex; align-items:center; font-size:15px; font-weight:800; line-height:1; color:rgba(255,255,255,.85); animation:catSwipeHint 1.6s ease-in-out .15s infinite; }
 @keyframes catSwipeHint {
   0% { transform:translateX(8px); opacity:.25; }
   60% { opacity:1; }
