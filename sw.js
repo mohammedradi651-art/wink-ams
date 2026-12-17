@@ -1,4 +1,4 @@
-const CACHE_NAME = "wenak-ams-v17";
+const CACHE_NAME = "wenak-ams-v18";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -28,6 +28,22 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
+
+  // الصفحة الرئيسية: الشبكة أولاً لتظهر التحديثات فوراً، والكاش عند انقطاع النت
+  if (request.mode === "navigate" || request.destination === "document") {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
+    );
+    return;
+  }
 
   // كاش الصور والملفات الثابتة (Cache First)
   if (request.destination === "image" || APP_SHELL.some((path) => request.url.endsWith(path.replace("./", "/")))) {
