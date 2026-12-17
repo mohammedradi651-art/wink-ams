@@ -167,22 +167,53 @@ async function loadFromSupabase() {
       }
     }
 
-    // المرحلة 2: جلب الصور في الخلفية
-    const [catRes, itemsRes] = await Promise.all([
-      fetch(`${cfg.url}/rest/v1/categories?select=*&order=sort_order.asc,id.asc`, { headers }),
-      fetch(`${cfg.url}/rest/v1/menu_items?select=*,categories(name)&is_available=eq.true&order=sort_order.asc,id.asc`, { headers })
-    ]);
+    // المرحلة 2: جلب صور الأقسام أولاً ثم صور الأصناف واحدة تلو الأخرى (للنت الضعيف)
+    const catImgRes = await fetch(`${cfg.url}/rest/v1/categories?select=id,image_url`, { headers });
+    if (catImgRes.ok) {
+      const catImgs = await catImgRes.json();
+      const catImgMap = new Map(catImgs.map((c) => [c.id, c.image_url]));
+      cachedCategories = cachedCategories.map((c) => ({ ...c, image_url: catImgMap.get(c.id) || c.image_url }));
+      renderCategories(cachedCategories);
+    }
 
-    if (!catRes.ok || !itemsRes.ok) throw new Error("Supabase fetch failed");
+    // ترتيب جلب صور الأصناف: القسم الظاهر حالياً أولاً
+    const orderedIds = [
+      ...cachedItems.filter((i) => (i.categories?.name || "") === selectedCategory).map((i) => i.id),
+      ...cachedItems.filter((i) => (i.categories?.name || "") !== selectedCategory).map((i) => i.id)
+    ];
 
-    [cachedCategories, cachedItems] = await Promise.all([catRes.json(), itemsRes.json()]);
-    renderCategories(cachedCategories);
-    renderMenuItems(cachedItems);
+    for (const id of orderedIds) {
+      try {
+        const r = await fetch(`${cfg.url}/rest/v1/menu_items?id=eq.${id}&select=image_url`, { headers });
+        if (!r.ok) continue;
+        const rows = await r.json();
+        const imgUrl = rows?.[0]?.image_url;
+        if (!imgUrl) continue;
+        const targetItem = cachedItems.find((i) => i.id === id);
+        if (targetItem) targetItem.image_url = imgUrl;
+        const card = foodGrid.querySelector(`.food-card[data-name="${CSS.escape(targetItem?.name || "")}"]`);
+        if (card) {
+          const placeholder = card.querySelector(".food-image");
+          if (placeholder && placeholder.tagName !== "IMG") {
+            const img = document.createElement("img");
+            img.className = "food-image";
+            img.src = imgUrl;
+            img.alt = targetItem?.name || "";
+            img.loading = "lazy";
+            img.decoding = "async";
+            placeholder.replaceWith(img);
+          } else if (placeholder && placeholder.tagName === "IMG") {
+            placeholder.src = imgUrl;
+          }
+        }
+      } catch {}
+    }
+
+    renderAdminData();
+    filterMenu();
     try {
       localStorage.setItem(CACHE_KEY, JSON.stringify({ categories: cachedCategories, items: cachedItems }));
     } catch {}
-    renderAdminData();
-    filterMenu();
     return true;
   } catch (err) {
     console.error(err);
