@@ -1,11 +1,13 @@
-const CACHE_NAME = "wenak-ams-v1";
+const CACHE_NAME = "wenak-ams-v2";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./css/style.css",
   "./js/supabase-config.js",
   "./js/app.js",
-  "./images/bg.jpg"
+  "./images/bg.jpg",
+  "./images/log.png",
+  "./images/logo.png"
 ];
 
 self.addEventListener("install", (event) => {
