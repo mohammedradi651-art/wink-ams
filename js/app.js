@@ -207,10 +207,12 @@ function renderAdminData() {
 
   adminCategoriesList.innerHTML = cachedCategories
     .map(
-      (c) => `
+      (c, idx) => `
       <div class="admin-row">
         <div class="admin-row-info"><img src="${c.image_url}" alt=""><span>${c.name}</span></div>
         <div class="admin-actions">
+          <button type="button" class="admin-move-btn" onclick="moveCategory(${c.id}, -1)" ${idx === 0 ? "disabled" : ""} title="تقديم">▲</button>
+          <button type="button" class="admin-move-btn" onclick="moveCategory(${c.id}, 1)" ${idx === cachedCategories.length - 1 ? "disabled" : ""} title="تأخير">▼</button>
           <button type="button" class="admin-edit-btn" onclick="editCategory(${c.id})">تعديل</button>
           <button type="button" class="admin-del" onclick="deleteCategory(${c.id})">حذف</button>
         </div>
@@ -442,6 +444,42 @@ addItemForm.addEventListener("submit", async (e) => {
     showToast(isEdit ? "تعذر تعديل الصنف" : "تعذر إضافة الصنف (تأكد من سياسات Supabase)");
   }
 });
+
+window.moveCategory = async (id, direction) => {
+  const idx = cachedCategories.findIndex((c) => c.id === id);
+  const targetIdx = idx + direction;
+  if (idx < 0 || targetIdx < 0 || targetIdx >= cachedCategories.length) return;
+
+  const current = cachedCategories[idx];
+  const target = cachedCategories[targetIdx];
+  const currentOrder = current.sort_order ?? idx + 1;
+  const targetOrder = target.sort_order ?? targetIdx + 1;
+  const finalCurrentOrder = currentOrder === targetOrder ? targetIdx + 1 : targetOrder;
+  const finalTargetOrder = currentOrder === targetOrder ? idx + 1 : currentOrder;
+
+  const cfg = window.SUPABASE_CONFIG;
+  const headers = getSupabaseHeaders({ "Content-Type": "application/json", Prefer: "return=minimal" });
+
+  const [r1, r2] = await Promise.all([
+    fetch(`${cfg.url}/rest/v1/categories?id=eq.${current.id}`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({ sort_order: finalCurrentOrder })
+    }),
+    fetch(`${cfg.url}/rest/v1/categories?id=eq.${target.id}`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({ sort_order: finalTargetOrder })
+    })
+  ]);
+
+  if (r1.ok && r2.ok) {
+    showToast("تم تغيير ترتيب القسم بنجاح ✓");
+    await loadFromSupabase();
+  } else {
+    showToast("تعذر تغيير ترتيب القسم");
+  }
+};
 
 window.deleteCategory = async (id) => {
   const cfg = window.SUPABASE_CONFIG;
