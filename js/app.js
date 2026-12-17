@@ -164,6 +164,7 @@ async function loadFromSupabase() {
         cachedItems = fastItems.map((i) => ({ ...i, image_url: "" }));
         renderCategories(cachedCategories);
         renderMenuItems(cachedItems);
+        filterMenu();
       }
     }
 
@@ -176,19 +177,17 @@ async function loadFromSupabase() {
       renderCategories(cachedCategories);
     }
 
-    // ترتيب جلب صور الأصناف: القسم الظاهر حالياً أولاً
-    const orderedIds = [
-      ...cachedItems.filter((i) => (i.categories?.name || "") === selectedCategory).map((i) => i.id),
-      ...cachedItems.filter((i) => (i.categories?.name || "") !== selectedCategory).map((i) => i.id)
-    ];
+    // جلب صور القسم الظاهر حالياً بالتوازي فوراً، ثم باقي الأقسام
+    const activeIds = cachedItems.filter((i) => (i.categories?.name || "") === selectedCategory).map((i) => i.id);
+    const otherIds = cachedItems.filter((i) => (i.categories?.name || "") !== selectedCategory).map((i) => i.id);
 
-    for (const id of orderedIds) {
+    async function fetchAndApplyItemImage(id) {
       try {
         const r = await fetch(`${cfg.url}/rest/v1/menu_items?id=eq.${id}&select=image_url`, { headers });
-        if (!r.ok) continue;
+        if (!r.ok) return;
         const rows = await r.json();
         const imgUrl = rows?.[0]?.image_url;
-        if (!imgUrl) continue;
+        if (!imgUrl) return;
         const targetItem = cachedItems.find((i) => i.id === id);
         if (targetItem) targetItem.image_url = imgUrl;
         const card = foodGrid.querySelector(`.food-card[data-name="${CSS.escape(targetItem?.name || "")}"]`);
@@ -208,6 +207,9 @@ async function loadFromSupabase() {
         }
       } catch {}
     }
+
+    await Promise.all(activeIds.map(fetchAndApplyItemImage));
+    await Promise.all(otherIds.map(fetchAndApplyItemImage));
 
     renderAdminData();
     filterMenu();
