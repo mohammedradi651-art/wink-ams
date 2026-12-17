@@ -107,7 +107,7 @@ function renderCategories(categories) {
     const btn = document.createElement("button");
     btn.className = `category${index === 0 ? " active" : ""}`;
     btn.dataset.category = cat.name;
-    btn.innerHTML = `<img src="${cat.image_url}" alt=""><span>${cat.name}</span>`;
+    btn.innerHTML = `<img src="${cat.image_url}" alt="" loading="lazy" decoding="async"><span>${cat.name}</span>`;
     categoriesContainer.appendChild(btn);
   });
   selectedCategory = categories[0].name;
@@ -123,7 +123,7 @@ function renderMenuItems(items) {
     article.dataset.category = categoryName;
     article.dataset.name = item.name;
     article.innerHTML = `
-      <img class="food-image" src="${item.image_url}" alt="${item.name}">
+      <img class="food-image" src="${item.image_url}" alt="${item.name}" loading="lazy" decoding="async">
       <div class="food-info"><h3>${item.name}</h3><strong class="price">${Number(item.price)} <small>ريال</small></strong></div>
     `;
     foodGrid.appendChild(article);
@@ -641,14 +641,23 @@ function loadFromLocalCache() {
   return false;
 }
 
+function renderSkeleton() {
+  if (!categoriesContainer.children.length) {
+    categoriesContainer.innerHTML = Array.from({ length: 4 }, () => `<div class="category skeleton"></div>`).join("");
+  }
+  if (!foodGrid.children.length) {
+    foodGrid.innerHTML = Array.from({ length: 6 }, () => `<div class="food-card glass skeleton skeleton-card"></div>`).join("");
+  }
+}
+
 async function init() {
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
   const hasCache = loadFromLocalCache();
-  if (!hasCache) menuLoader.hidden = false;
+  if (!hasCache) renderSkeleton();
   await loadFromSupabase();
-  menuLoader.hidden = true;
+  if (typeof menuLoader !== "undefined" && menuLoader) menuLoader.hidden = true;
 }
 
 init();
