@@ -159,27 +159,35 @@ async function loadFromSupabase() {
 
     if (catFastRes.ok && itemsFastRes.ok) {
       const [fastCats, fastItems] = await Promise.all([catFastRes.json(), itemsFastRes.json()]);
-      if (!cachedCategories.length) {
-        cachedCategories = fastCats.map((c) => ({ ...c, image_url: "" }));
-        cachedItems = fastItems.map((i) => ({ ...i, image_url: "" }));
+      const oldCatImgMap = new Map(cachedCategories.map((c) => [c.id, c.image_url]));
+      const oldItemImgMap = new Map(cachedItems.map((i) => [i.id, i.image_url]));
+
+      const isFirstLoad = !cachedCategories.length;
+      cachedCategories = fastCats.map((c) => ({ ...c, image_url: oldCatImgMap.get(c.id) || "" }));
+      cachedItems = fastItems.map((i) => ({ ...i, image_url: oldItemImgMap.get(i.id) || "" }));
+
+      if (isFirstLoad) {
         renderCategories(cachedCategories);
         renderMenuItems(cachedItems);
         filterMenu();
       }
     }
 
-    // المرحلة 2: جلب صور الأقسام أولاً ثم صور الأصناف واحدة تلو الأخرى (للنت الضعيف)
-    const catImgRes = await fetch(`${cfg.url}/rest/v1/categories?select=id,image_url`, { headers });
-    if (catImgRes.ok) {
-      const catImgs = await catImgRes.json();
-      const catImgMap = new Map(catImgs.map((c) => [c.id, c.image_url]));
-      cachedCategories = cachedCategories.map((c) => ({ ...c, image_url: catImgMap.get(c.id) || c.image_url }));
-      renderCategories(cachedCategories);
+    // المرحلة 2: جلب الصور فقط للأقسام أو الأصناف الجديدة التي ليس لها صورة في الكاش
+    const missingCatImgs = cachedCategories.some((c) => !c.image_url);
+    if (missingCatImgs) {
+      const catImgRes = await fetch(`${cfg.url}/rest/v1/categories?select=id,image_url`, { headers });
+      if (catImgRes.ok) {
+        const catImgs = await catImgRes.json();
+        const catImgMap = new Map(catImgs.map((c) => [c.id, c.image_url]));
+        cachedCategories = cachedCategories.map((c) => ({ ...c, image_url: catImgMap.get(c.id) || c.image_url }));
+        renderCategories(cachedCategories);
+      }
     }
 
-    // جلب صور القسم الظاهر حالياً بالتوازي فوراً، ثم باقي الأقسام
-    const activeIds = cachedItems.filter((i) => (i.categories?.name || "") === selectedCategory).map((i) => i.id);
-    const otherIds = cachedItems.filter((i) => (i.categories?.name || "") !== selectedCategory).map((i) => i.id);
+    // جلب صور الأصناف الناقصة فقط (القسم الظاهر حالياً بالتوازي أولاً، ثم الباقي)
+    const activeIds = cachedItems.filter((i) => !i.image_url && (i.categories?.name || "") === selectedCategory).map((i) => i.id);
+    const otherIds = cachedItems.filter((i) => !i.image_url && (i.categories?.name || "") !== selectedCategory).map((i) => i.id);
 
     async function fetchAndApplyItemImage(id) {
       try {
