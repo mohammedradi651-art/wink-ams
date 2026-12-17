@@ -688,12 +688,24 @@ window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
   updatePwaActionsVisibility();
+
+if ("Notification" in window && "PushManager" in window && Notification.permission === "default") {
+  setTimeout(() => {
+    subscribeCustomerPush().catch(() => {});
+  }, 1200);
+}
 });
 
 window.addEventListener("appinstalled", () => {
   deferredInstallPrompt = null;
   isAppInstalled = true;
   updatePwaActionsVisibility();
+
+if ("Notification" in window && "PushManager" in window && Notification.permission === "default") {
+  setTimeout(() => {
+    subscribeCustomerPush().catch(() => {});
+  }, 1200);
+}
   showToast("تم تثبيت التطبيق بنجاح ✓");
 });
 
@@ -708,6 +720,12 @@ if (installAppBtn) {
         isAppInstalled = true;
       }
       updatePwaActionsVisibility();
+
+if ("Notification" in window && "PushManager" in window && Notification.permission === "default") {
+  setTimeout(() => {
+    subscribeCustomerPush().catch(() => {});
+  }, 1200);
+}
     } else {
       const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
       showToast(isIos ? "للتثبيت: اضغط مشاركة ← إضافة للشاشة الرئيسية" : "للتثبيت: من قائمة المتصفح اختر تثبيت التطبيق");
@@ -729,6 +747,12 @@ async function subscribeCustomerPush() {
   }
   const permission = await Notification.requestPermission();
   updatePwaActionsVisibility();
+
+if ("Notification" in window && "PushManager" in window && Notification.permission === "default") {
+  setTimeout(() => {
+    subscribeCustomerPush().catch(() => {});
+  }, 1200);
+}
   if (permission !== "granted") {
     return showToast("لم يتم السماح بالإشعارات");
   }
@@ -761,6 +785,12 @@ if (enablePushBtn) {
 }
 
 updatePwaActionsVisibility();
+
+if ("Notification" in window && "PushManager" in window && Notification.permission === "default") {
+  setTimeout(() => {
+    subscribeCustomerPush().catch(() => {});
+  }, 1200);
+}
 
 async function loadNotificationSettings() {
   const cfg = window.SUPABASE_CONFIG;
