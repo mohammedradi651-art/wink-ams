@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#8e0008">
   <meta name="description" content="منيو مطعم وينك امس">
-  <title>وينك امس | المنيو</title>
+  <title>منيو مطعم وينك امس</title>
+  <link rel="icon" type="image/png" href="images/logo.png">
+  <link rel="apple-touch-icon" href="images/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -15,10 +17,10 @@
   <div class="page-glow"></div>
   <header class="hero">
     <div class="brand">
-      <div class="brand-mark" aria-hidden="true">♨</div>
+      <img class="brand-logo" src="images/log.png" alt="شعار وينك امس">
       <h1 id="brandTitle" title="اضغط للدخول إلى لوحة التحكم">وينك امس</h1>
       <div class="brand-en">WENAK AMS</div>
-      <p>مذاق مختلف ... بجودة عالية</p>
+      <p>رائـــــــــــــــع ولذيـــــذ</p>
     </div>
     <div class="hero-bottom-line"></div>
   </header>
@@ -49,13 +51,11 @@
 
   <div class="modal-backdrop" id="pinModal" hidden>
     <div class="modal-card glass">
-      <div class="modal-head">
-        <h3>دخول لوحة التحكم</h3>
+      <div class="modal-head" style="justify-content:flex-end;margin-bottom:8px;">
         <button class="modal-close" id="closePinModal" aria-label="إغلاق">✕</button>
       </div>
       <form id="pinForm" class="admin-form">
-        <input id="pinInput" type="password" inputmode="numeric" placeholder="أدخل الرمز السري..." autocomplete="off" required>
-        <button type="submit" class="admin-btn">دخول</button>
+        <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN" required>
       </form>
     </div>
   </div>
@@ -77,9 +77,15 @@
           <select id="itemCategory" required></select>
           <input id="itemName" type="text" placeholder="اسم الصنف (مثال: برجر دجاج)" required>
           <input id="itemPrice" type="number" step="0.01" min="0" placeholder="السعر بالريال" required>
-          <input id="itemImageUrl" type="url" placeholder="رابط الصورة (أو اختر صورة من جهازك أدناه)">
           <input id="itemImageFile" type="file" accept="image/*">
-          <button type="submit" class="admin-btn">إضافة الصنف</button>
+          <div id="itemImagePreview" class="image-preview-box" hidden>
+            <img alt="معاينة الصورة">
+            <span>✓ تم اختيار الصورة بنجاح</span>
+          </div>
+          <div class="admin-form-actions">
+            <button type="submit" id="itemSubmitBtn" class="admin-btn">إضافة الصنف</button>
+            <button type="button" id="cancelItemEdit" class="admin-btn secondary" hidden>إلغاء التعديل</button>
+          </div>
         </form>
         <div class="admin-list" id="adminItemsList"></div>
       </div>
@@ -87,9 +93,15 @@
       <div id="categoriesTab" class="admin-panel" hidden>
         <form id="addCategoryForm" class="admin-form">
           <input id="catName" type="text" placeholder="اسم القسم (مثال: العصائر)" required>
-          <input id="catImageUrl" type="url" placeholder="رابط صورة القسم (أو اختر صورة أدناه)">
           <input id="catImageFile" type="file" accept="image/*">
-          <button type="submit" class="admin-btn">إضافة القسم</button>
+          <div id="catImagePreview" class="image-preview-box" hidden>
+            <img alt="معاينة الصورة">
+            <span>✓ تم اختيار الصورة بنجاح</span>
+          </div>
+          <div class="admin-form-actions">
+            <button type="submit" id="catSubmitBtn" class="admin-btn">إضافة القسم</button>
+            <button type="button" id="cancelCatEdit" class="admin-btn secondary" hidden>إلغاء التعديل</button>
+          </div>
         </form>
         <div class="admin-list" id="adminCategoriesList"></div>
       </div>

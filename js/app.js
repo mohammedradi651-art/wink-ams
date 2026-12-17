@@ -64,6 +64,24 @@ function bindCategoryEvents() {
 }
 
 searchInput.addEventListener("input", filterMenu);
+searchInput.addEventListener("focus", () => {
+  setTimeout(() => {
+    searchInput.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, 260);
+});
+
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", () => {
+    if (document.activeElement === searchInput) {
+      searchInput.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    if (!pinModal.hidden) {
+      pinModal.style.height = `${window.visualViewport.height}px`;
+    } else {
+      pinModal.style.height = "";
+    }
+  });
+}
 
 function showToast(message) {
   toast.textContent = message;
@@ -150,7 +168,10 @@ function renderAdminData() {
       (c) => `
       <div class="admin-row">
         <div class="admin-row-info"><img src="${c.image_url}" alt=""><span>${c.name}</span></div>
-        <button type="button" class="admin-del" onclick="deleteCategory(${c.id})">حذف</button>
+        <div class="admin-actions">
+          <button type="button" class="admin-edit-btn" onclick="editCategory(${c.id})">تعديل</button>
+          <button type="button" class="admin-del" onclick="deleteCategory(${c.id})">حذف</button>
+        </div>
       </div>`
     )
     .join("");
@@ -160,7 +181,10 @@ function renderAdminData() {
       (item) => `
       <div class="admin-row">
         <div class="admin-row-info"><img src="${item.image_url}" alt=""><span>${item.name} — ${Number(item.price)} ريال</span></div>
-        <button type="button" class="admin-del" onclick="deleteItem(${item.id})">حذف</button>
+        <div class="admin-actions">
+          <button type="button" class="admin-edit-btn" onclick="editItem(${item.id})">تعديل</button>
+          <button type="button" class="admin-del" onclick="deleteItem(${item.id})">حذف</button>
+        </div>
       </div>`
     )
     .join("");
@@ -182,26 +206,49 @@ async function resolveImage(urlInput, fileInput) {
   return urlInput.value.trim();
 }
 
+function openAdminPanel() {
+  pinInput.blur();
+  pinModal.hidden = true;
+  pinModal.style.height = "";
+  renderAdminData();
+  adminModal.hidden = false;
+}
+
 brandTitle.addEventListener("click", () => {
   pinInput.value = "";
   pinModal.hidden = false;
+  if (window.visualViewport) {
+    pinModal.style.height = `${window.visualViewport.height}px`;
+  }
   setTimeout(() => pinInput.focus(), 50);
 });
 
 closePinModal.addEventListener("click", () => {
   pinModal.hidden = true;
+  pinModal.style.height = "";
+});
+
+pinModal.addEventListener("click", (e) => {
+  if (e.target === pinModal) {
+    pinModal.hidden = true;
+    pinModal.style.height = "";
+  }
 });
 
 closeAdminModal.addEventListener("click", () => {
   adminModal.hidden = true;
 });
 
+pinInput.addEventListener("input", () => {
+  if (pinInput.value.trim() === ADMIN_PIN) {
+    openAdminPanel();
+  }
+});
+
 pinForm.addEventListener("submit", (e) => {
   e.preventDefault();
   if (pinInput.value.trim() === ADMIN_PIN) {
-    pinModal.hidden = true;
-    renderAdminData();
-    adminModal.hidden = false;
+    openAdminPanel();
   } else {
     showToast("الرمز السري غير صحيح");
     pinInput.select();
@@ -217,25 +264,115 @@ document.querySelectorAll(".admin-tab").forEach((tab) => {
   });
 });
 
+const itemImagePreview = document.getElementById("itemImagePreview");
+const catImagePreview = document.getElementById("catImagePreview");
+const itemSubmitBtn = document.getElementById("itemSubmitBtn");
+const cancelItemEdit = document.getElementById("cancelItemEdit");
+const catSubmitBtn = document.getElementById("catSubmitBtn");
+const cancelCatEdit = document.getElementById("cancelCatEdit");
+
+let editingItemId = null;
+let editingItemCurrentImage = "";
+let editingCatId = null;
+let editingCatCurrentImage = "";
+
+function showPreview(previewBox, src, label = "✓ تم اختيار الصورة بنجاح") {
+  if (!src) {
+    previewBox.hidden = true;
+    return;
+  }
+  previewBox.querySelector("img").src = src;
+  previewBox.querySelector("span").textContent = label;
+  previewBox.hidden = false;
+}
+
+function bindImagePreview(fileInput, previewBox) {
+  fileInput.addEventListener("change", async () => {
+    if (fileInput.files && fileInput.files[0]) {
+      const dataUrl = await fileToDataUrl(fileInput.files[0]);
+      showPreview(previewBox, dataUrl, "✓ تم اختيار الصورة بنجاح");
+      showToast("تم تجهيز الصورة بنجاح ✓");
+    }
+  });
+}
+
+bindImagePreview(document.getElementById("itemImageFile"), itemImagePreview);
+bindImagePreview(document.getElementById("catImageFile"), catImagePreview);
+
+function resetCatForm() {
+  addCategoryForm.reset();
+  editingCatId = null;
+  editingCatCurrentImage = "";
+  catSubmitBtn.textContent = "إضافة القسم";
+  cancelCatEdit.hidden = true;
+  catImagePreview.hidden = true;
+}
+
+function resetItemForm() {
+  addItemForm.reset();
+  editingItemId = null;
+  editingItemCurrentImage = "";
+  itemSubmitBtn.textContent = "إضافة الصنف";
+  cancelItemEdit.hidden = true;
+  itemImagePreview.hidden = true;
+}
+
+cancelCatEdit.addEventListener("click", resetCatForm);
+cancelItemEdit.addEventListener("click", resetItemForm);
+
+window.editCategory = (id) => {
+  const cat = cachedCategories.find((c) => c.id === id);
+  if (!cat) return;
+  editingCatId = id;
+  editingCatCurrentImage = cat.image_url;
+  document.getElementById("catName").value = cat.name;
+  document.getElementById("catImageFile").value = "";
+  showPreview(catImagePreview, cat.image_url, "✓ الصورة الحالية جاهزة (أو اختر صورة جديدة)");
+  catSubmitBtn.textContent = "حفظ تعديل القسم";
+  cancelCatEdit.hidden = false;
+  addCategoryForm.scrollIntoView({ behavior: "smooth", block: "nearest" });
+};
+
+window.editItem = (id) => {
+  const item = cachedItems.find((i) => i.id === id);
+  if (!item) return;
+  editingItemId = id;
+  editingItemCurrentImage = item.image_url;
+  itemCategorySelect.value = String(item.category_id);
+  document.getElementById("itemName").value = item.name;
+  document.getElementById("itemPrice").value = item.price;
+  document.getElementById("itemImageFile").value = "";
+  showPreview(itemImagePreview, item.image_url, "✓ الصورة الحالية جاهزة (أو اختر صورة جديدة)");
+  itemSubmitBtn.textContent = "حفظ تعديل الصنف";
+  cancelItemEdit.hidden = false;
+  addItemForm.scrollIntoView({ behavior: "smooth", block: "nearest" });
+};
+
 addCategoryForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const name = document.getElementById("catName").value.trim();
-  const image_url = await resolveImage(document.getElementById("catImageUrl"), document.getElementById("catImageFile"));
+  const catFile = document.getElementById("catImageFile");
+  let image_url = catFile.files && catFile.files[0] ? await fileToDataUrl(catFile.files[0]) : "";
+  if (!image_url && editingCatId) image_url = editingCatCurrentImage;
   if (!name || !image_url) return showToast("أدخل اسم القسم وصورته");
 
   const cfg = window.SUPABASE_CONFIG;
-  const res = await fetch(`${cfg.url}/rest/v1/categories`, {
-    method: "POST",
+  const isEdit = Boolean(editingCatId);
+  const endpoint = isEdit ? `${cfg.url}/rest/v1/categories?id=eq.${editingCatId}` : `${cfg.url}/rest/v1/categories`;
+  const payload = isEdit ? { name, image_url } : { name, image_url, sort_order: cachedCategories.length + 1 };
+
+  const res = await fetch(endpoint, {
+    method: isEdit ? "PATCH" : "POST",
     headers: getSupabaseHeaders({ "Content-Type": "application/json", Prefer: "return=minimal" }),
-    body: JSON.stringify({ name, image_url, sort_order: cachedCategories.length + 1 })
+    body: JSON.stringify(payload)
   });
 
   if (res.ok) {
-    addCategoryForm.reset();
-    showToast("تمت إضافة القسم بنجاح");
+    resetCatForm();
+    showToast(isEdit ? "تم تعديل القسم بنجاح ✓" : "تمت إضافة القسم بنجاح ✓");
     await loadFromSupabase();
   } else {
-    showToast("تعذر إضافة القسم (تأكد من سياسات Supabase)");
+    showToast(isEdit ? "تعذر تعديل القسم" : "تعذر إضافة القسم (تأكد من سياسات Supabase)");
   }
 });
 
@@ -244,22 +381,30 @@ addItemForm.addEventListener("submit", async (e) => {
   const category_id = Number(itemCategorySelect.value);
   const name = document.getElementById("itemName").value.trim();
   const price = Number(document.getElementById("itemPrice").value);
-  const image_url = await resolveImage(document.getElementById("itemImageUrl"), document.getElementById("itemImageFile"));
+  const itemFile = document.getElementById("itemImageFile");
+  let image_url = itemFile.files && itemFile.files[0] ? await fileToDataUrl(itemFile.files[0]) : "";
+  if (!image_url && editingItemId) image_url = editingItemCurrentImage;
   if (!category_id || !name || !image_url) return showToast("أكمل بيانات الصنف والصورة");
 
   const cfg = window.SUPABASE_CONFIG;
-  const res = await fetch(`${cfg.url}/rest/v1/menu_items`, {
-    method: "POST",
+  const isEdit = Boolean(editingItemId);
+  const endpoint = isEdit ? `${cfg.url}/rest/v1/menu_items?id=eq.${editingItemId}` : `${cfg.url}/rest/v1/menu_items`;
+  const payload = isEdit
+    ? { name, price, image_url, category_id }
+    : { name, price, image_url, category_id, is_available: true, sort_order: cachedItems.length + 1 };
+
+  const res = await fetch(endpoint, {
+    method: isEdit ? "PATCH" : "POST",
     headers: getSupabaseHeaders({ "Content-Type": "application/json", Prefer: "return=minimal" }),
-    body: JSON.stringify({ name, price, image_url, category_id, is_available: true, sort_order: cachedItems.length + 1 })
+    body: JSON.stringify(payload)
   });
 
   if (res.ok) {
-    addItemForm.reset();
-    showToast("تمت إضافة الصنف بنجاح");
+    resetItemForm();
+    showToast(isEdit ? "تم تعديل الصنف بنجاح ✓" : "تمت إضافة الصنف بنجاح ✓");
     await loadFromSupabase();
   } else {
-    showToast("تعذر إضافة الصنف (تأكد من سياسات Supabase)");
+    showToast(isEdit ? "تعذر تعديل الصنف" : "تعذر إضافة الصنف (تأكد من سياسات Supabase)");
   }
 });
 
@@ -270,7 +415,8 @@ window.deleteCategory = async (id) => {
     headers: getSupabaseHeaders()
   });
   if (res.ok) {
-    showToast("تم حذف القسم");
+    if (editingCatId === id) resetCatForm();
+    showToast("تم حذف القسم بنجاح ✓");
     await loadFromSupabase();
   } else {
     showToast("تعذر حذف القسم");
@@ -284,7 +430,8 @@ window.deleteItem = async (id) => {
     headers: getSupabaseHeaders()
   });
   if (res.ok) {
-    showToast("تم حذف الصنف");
+    if (editingItemId === id) resetItemForm();
+    showToast("تم حذف الصنف بنجاح ✓");
     await loadFromSupabase();
   } else {
     showToast("تعذر حذف الصنف");

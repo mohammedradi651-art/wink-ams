@@ -15,17 +15,27 @@ body {
   display: flex; flex-direction: column;
   overscroll-behavior: none;
   font-family: "Alexandria", sans-serif;
+  background: #260003;
+  overflow-x: hidden;
+}
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100lvh;
+  z-index: -2;
+  pointer-events: none;
   background:
     linear-gradient(180deg, rgba(35,0,2,.45), rgba(35,0,2,.76)),
-    url("../images/bg.jpg") center top / cover fixed,
-    #260003;
-  overflow-x: hidden;
+    url("../images/bg.jpg") center top / cover no-repeat;
 }
 button, input { font: inherit; }
 button { cursor: pointer; }
 .page-glow { position: fixed; inset: 0; pointer-events: none; z-index: -1; background: radial-gradient(ellipse at 50% 5%, rgba(255,0,28,.36), transparent 48%); }
 .hero {
-  min-height: 270px; position: relative; overflow: hidden; padding-top: 40px;
+  min-height: 245px; position: relative; overflow: hidden; padding-top: 22px;
   background: linear-gradient(135deg, #fa1725 0%, #a4000c 42%, #360006 100%);
   border-radius: 0 0 48% 48% / 0 0 13% 13%;
   box-shadow: 0 10px 35px rgba(255,0,20,.34), inset 0 -2px 0 rgba(255,255,255,.25);
@@ -47,10 +57,11 @@ button { cursor: pointer; }
 .category-shell { border-radius:22px; padding:9px; overflow:hidden; }
 .categories { display:flex; gap:10px; overflow-x:auto; scrollbar-width:none; padding:2px; }
 .categories::-webkit-scrollbar { display:none; }
-.category { flex:0 0 108px; min-height:118px; color:white; border:1px solid rgba(255,255,255,.32); border-radius:18px; overflow:hidden; position:relative; background:rgba(20,0,0,.32); padding:0 0 8px; transition:.25s; box-shadow:inset 0 0 16px rgba(255,255,255,.06); }
-.category img { width:100%; height:82px; object-fit:cover; display:block; opacity:.92; }
-.category span { display:block; font-size:14px; font-weight:600; padding-top:6px; }
-.category.active { border:1px solid #ff7076; background:linear-gradient(160deg,#ff3642,#9a000a); box-shadow:0 0 20px rgba(255,0,25,.45),inset 0 0 12px rgba(255,255,255,.2); transform:translateY(-2px); }
+.category { flex:0 0 132px; height:78px; color:white; border:1px solid rgba(255,255,255,.32); border-radius:16px; overflow:hidden; position:relative; background:rgba(20,0,0,.32); padding:0; display:flex; align-items:flex-end; justify-content:center; transition:.25s; box-shadow:inset 0 0 16px rgba(255,255,255,.06); }
+.category img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+.category span { position:relative; z-index:1; width:100%; display:block; font-size:13.5px; font-weight:700; padding:16px 8px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:linear-gradient(to top,rgba(0,0,0,.82),rgba(0,0,0,.35) 60%,transparent); text-shadow:0 1px 4px rgba(0,0,0,.8); }
+.category.active { border:2px solid #ff525c; box-shadow:0 0 20px rgba(255,0,25,.5),inset 0 0 12px rgba(255,255,255,.2); transform:translateY(-2px); }
+.category.active span { background:linear-gradient(to top,rgba(180,0,16,.88),rgba(180,0,16,.38) 60%,transparent); }
 .search { height:50px; border-radius:16px; display:flex; align-items:center; gap:10px; margin:16px 0 22px; padding:0 16px; }
 .search-icon { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; font-size:22px; line-height:1; transform:translateY(-3px) rotate(-20deg); opacity:.85; }
 .search input { flex:1; min-width:0; color:white; border:0; outline:0; background:transparent; font-size:15px; font-weight:400; }
@@ -110,18 +121,18 @@ button { cursor: pointer; }
 .admin-del { padding:5px 10px; border-radius:8px; border:none; background:#b8000c; color:#fff; font-size:12px; font-weight:600; flex-shrink:0; }
 
 @media (max-width:760px) {
-  .hero { min-height:245px; padding-top:34px; border-radius:0 0 34% 34% / 0 0 8% 8%; }
+  .hero { min-height:225px; padding-top:20px; border-radius:0 0 34% 34% / 0 0 8% 8%; }
   .topbar { padding:14px 4%; }
   .round-action { width:42px; height:42px; font-size:19px; }
-  .brand { margin-top:-4px; }
+  .brand { margin-top:0; }
   .brand-mark { font-size:36px; }
-  .brand h1 { font-size:32px; }
+  .brand h1 { font-size:28px; }
   .brand p { font-size:13px; margin-top:8px; }
   .container { width:94%; margin-top:-40px; }
-  .category-shell { padding:8px; border-radius:18px; }
-  .category { flex-basis:94px; min-height:106px; border-radius:15px; }
-  .category img { height:72px; }
-  .category span { font-size:13px; }
+  .category-shell { padding:6px; border-radius:16px; }
+  .categories { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; overflow:visible; padding:0; }
+  .category { width:100%; height:62px; border-radius:12px; }
+  .category span { font-size:11.5px; padding:12px 3px 4px; }
   .search { height:46px; margin:14px 0 18px; }
   .section-heading h2 { font-size:20px; }
   .food-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; width:90%; margin:0 auto; }
@@ -140,3 +151,17 @@ button { cursor: pointer; }
   .food-grid { gap:8px; }
   .food-info h3 { font-size:13px; }
 }
+
+.image-preview-box[hidden] { display:none; }
+.image-preview-box { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:12px; background:rgba(16,185,129,.16); border:1px solid rgba(52,211,153,.45); }
+.image-preview-box img { width:44px; height:44px; border-radius:10px; object-fit:cover; flex-shrink:0; }
+.image-preview-box span { font-size:13px; font-weight:700; color:#6ee7b7; }
+.admin-form-actions { display:flex; gap:8px; }
+.admin-form-actions .admin-btn { flex:1; }
+.admin-btn.secondary { background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.25); }
+.admin-actions { display:flex; align-items:center; gap:6px; flex-shrink:0; }
+.admin-edit-btn { border:1px solid rgba(96,165,250,.45); background:rgba(59,130,246,.22); color:#bfdbfe; border-radius:10px; padding:6px 10px; font-size:12.5px; font-weight:600; cursor:pointer; }
+.admin-del { border:1px solid rgba(248,113,113,.45); background:rgba(239,68,68,.22); color:#fecaca; border-radius:10px; padding:6px 10px; font-size:12.5px; font-weight:600; cursor:pointer; }
+.toast { z-index:9999 !important; }
+.brand-logo { width:76px; height:76px; object-fit:contain; display:block; margin:0 auto 4px; filter:drop-shadow(0 6px 14px rgba(0,0,0,.35)); }
+@media (max-width:600px) { .brand-logo { width:64px; height:64px; margin-bottom:2px; } }
