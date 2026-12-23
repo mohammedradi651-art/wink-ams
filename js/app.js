@@ -550,6 +550,53 @@ window.editItem = (id) => {
   addItemForm.scrollIntoView({ behavior: "smooth", block: "nearest" });
 };
 
+function sendWithProgress(url, method, bodyObj, progressWrap, fillEl, textEl, submitBtn) {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url, true);
+    const headers = getSupabaseHeaders({ "Content-Type": "application/json", Prefer: "return=representation" });
+    Object.entries(headers).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+
+    if (progressWrap) progressWrap.hidden = false;
+    if (fillEl) fillEl.style.width = "10%";
+    if (textEl) textEl.textContent = "جاري الرفع... 10%";
+    if (submitBtn) submitBtn.disabled = true;
+
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && fillEl && textEl) {
+        const pct = Math.min(95, Math.max(15, Math.round((e.loaded / e.total) * 100)));
+        fillEl.style.width = `${pct}%`;
+        textEl.textContent = `جاري الرفع... ${pct}%`;
+      }
+    };
+
+    xhr.onload = () => {
+      if (submitBtn) submitBtn.disabled = false;
+      if (xhr.status >= 200 && xhr.status < 300) {
+        if (fillEl) fillEl.style.width = "100%";
+        if (textEl) textEl.textContent = "تم الرفع بنجاح ✓ 100%";
+        setTimeout(() => { if (progressWrap) progressWrap.hidden = true; }, 900);
+        try {
+          resolve({ ok: true, data: JSON.parse(xhr.responseText || "[]") });
+        } catch {
+          resolve({ ok: true, data: [] });
+        }
+      } else {
+        if (progressWrap) progressWrap.hidden = true;
+        resolve({ ok: false, data: null });
+      }
+    };
+
+    xhr.onerror = () => {
+      if (submitBtn) submitBtn.disabled = false;
+      if (progressWrap) progressWrap.hidden = true;
+      resolve({ ok: false, data: null });
+    };
+
+    xhr.send(JSON.stringify(bodyObj));
+  });
+}
+
 addCategoryForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const name = document.getElementById("catName").value.trim();
@@ -563,11 +610,15 @@ addCategoryForm.addEventListener("submit", async (e) => {
   const endpoint = isEdit ? `${cfg.url}/rest/v1/categories?id=eq.${editingCatId}` : `${cfg.url}/rest/v1/categories`;
   const payload = isEdit ? { name, image_url } : { name, image_url, sort_order: cachedCategories.length + 1 };
 
-  const res = await fetch(endpoint, {
-    method: isEdit ? "PATCH" : "POST",
-    headers: getSupabaseHeaders({ "Content-Type": "application/json", Prefer: "return=minimal" }),
-    body: JSON.stringify(payload)
-  });
+  const res = await sendWithProgress(
+    endpoint,
+    isEdit ? "PATCH" : "POST",
+    payload,
+    document.getElementById("catUploadProgress"),
+    document.getElementById("catProgressFill"),
+    document.getElementById("catProgressText"),
+    catSubmitBtn
+  );
 
   if (res.ok) {
     resetCatForm();
@@ -595,16 +646,34 @@ addItemForm.addEventListener("submit", async (e) => {
     ? { name, price, image_url, category_id }
     : { name, price, image_url, category_id, is_available: true, sort_order: cachedItems.length + 1 };
 
-  const res = await fetch(endpoint, {
-    method: isEdit ? "PATCH" : "POST",
-    headers: getSupabaseHeaders({ "Content-Type": "application/json", Prefer: "return=minimal" }),
-    body: JSON.stringify(payload)
-  });
+  const res = await sendWithProgress(
+    endpoint,
+    isEdit ? "PATCH" : "POST",
+    payload,
+    document.getElementById("itemUploadProgress"),
+    document.getElementById("itemProgressFill"),
+    document.getElementById("itemProgressText"),
+    itemSubmitBtn
+  );
 
   if (res.ok) {
+    const savedRow = Array.isArray(res.data) ? res.data[0] : null;
+    if (savedRow) {
+      const catObj = cachedCategories.find((c) => c.id === category_id);
+      const enriched = { ...savedRow, categories: { name: catObj?.name || "" } };
+      if (isEdit) {
+        cachedItems = cachedItems.map((i) => (i.id === savedRow.id ? enriched : i));
+      } else {
+        cachedItems = [...cachedItems, enriched];
+      }
+      renderMenuItems(cachedItems);
+      filterMenu();
+      renderAdminData();
+      idbSet(CACHE_KEY, { categories: cachedCategories, items: cachedItems });
+    }
     resetItemForm();
     showToast(isEdit ? "تم تعديل الصنف بنجاح ✓" : "تمت إضافة الصنف بنجاح ✓");
-    await loadFromSupabase();
+    loadFromSupabase();
   } else {
     showToast(isEdit ? "تعذر تعديل الصنف" : "تعذر إضافة الصنف (تأكد من سياسات Supabase)");
   }
