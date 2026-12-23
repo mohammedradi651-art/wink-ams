@@ -144,8 +144,16 @@ function renderMenuItems(items) {
       : `<div class="food-image skeleton"></div>`;
     article.innerHTML = `
       ${imgHtml}
-      <div class="food-info"><h3>${item.name}</h3><strong class="price">${Number(item.price)} <small>ريال</small></strong></div>
+      <div class="food-info">
+        <h3>${item.name}</h3>
+        <strong class="price">${Number(item.price)} <small>ريال</small></strong>
+        <button type="button" class="add-cart-btn">أضف للسلة +</button>
+      </div>
     `;
+    article.querySelector(".add-cart-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      addToCart(item, 1);
+    });
     article.addEventListener("click", () => openProductModal(item));
     foodGrid.appendChild(article);
   });
@@ -553,6 +561,108 @@ if (pmQtyPlus) {
     updateWhatsappHref();
   });
 }
+
+// --- سلة الطلبات الجانبية والدفع عبر واتساب ---
+const CART_KEY = "wenak_cart_v1";
+const cartBtn = document.getElementById("cartBtn");
+const cartBadge = document.getElementById("cartBadge");
+const cartBackdrop = document.getElementById("cartBackdrop");
+const cartDrawer = document.getElementById("cartDrawer");
+const closeCartBtn = document.getElementById("closeCartBtn");
+const cartItemsList = document.getElementById("cartItemsList");
+const cartTotalEl = document.getElementById("cartTotal");
+const cartCheckoutBtn = document.getElementById("cartCheckoutBtn");
+
+let cart = [];
+try {
+  cart = JSON.parse(localStorage.getItem(CART_KEY) || "[]");
+} catch { cart = []; }
+
+function saveCart() {
+  try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch {}
+}
+
+function openCartDrawer() {
+  if (!cartDrawer || !cartBackdrop) return;
+  cartBackdrop.hidden = false;
+  cartDrawer.classList.add("open");
+}
+
+function closeCartDrawer() {
+  if (!cartDrawer || !cartBackdrop) return;
+  cartDrawer.classList.remove("open");
+  cartBackdrop.hidden = true;
+}
+
+if (cartBtn) cartBtn.addEventListener("click", openCartDrawer);
+if (closeCartBtn) closeCartBtn.addEventListener("click", closeCartDrawer);
+if (cartBackdrop) cartBackdrop.addEventListener("click", closeCartDrawer);
+
+function addToCart(item, qty = 1) {
+  const existing = cart.find((c) => c.id === item.id);
+  if (existing) existing.qty += qty;
+  else cart.push({ id: item.id, name: item.name, price: Number(item.price), image_url: item.image_url || "", qty });
+  saveCart();
+  renderCart();
+  showToast(`تمت إضافة ${item.name} للسلة ✓`);
+  openCartDrawer();
+}
+
+window.updateCartQty = (id, delta) => {
+  const idx = cart.findIndex((c) => c.id === id);
+  if (idx < 0) return;
+  cart[idx].qty += delta;
+  if (cart[idx].qty <= 0) cart.splice(idx, 1);
+  saveCart();
+  renderCart();
+};
+
+function renderCart() {
+  const totalCount = cart.reduce((s, c) => s + c.qty, 0);
+  const totalPrice = cart.reduce((s, c) => s + c.price * c.qty, 0);
+
+  if (cartBadge) {
+    cartBadge.textContent = String(totalCount);
+    cartBadge.hidden = totalCount === 0;
+  }
+  if (cartTotalEl) cartTotalEl.textContent = `${totalPrice} ريال`;
+
+  if (!cartItemsList) return;
+  if (!cart.length) {
+    cartItemsList.innerHTML = `<div class="cart-empty">سلة الطلبات فارغة حالياً</div>`;
+    if (cartCheckoutBtn) {
+      cartCheckoutBtn.href = "#";
+      cartCheckoutBtn.onclick = (e) => { e.preventDefault(); showToast("أضف أصنافاً للسلة أولاً"); };
+    }
+    return;
+  }
+
+  cartItemsList.innerHTML = cart
+    .map((c) => `
+      <div class="cart-item">
+        <img src="${c.image_url || "images/log.png"}" alt="">
+        <div class="cart-item-info">
+          <strong>${c.name}</strong>
+          <span>${c.price * c.qty} ريال</span>
+        </div>
+        <div class="cart-item-qty">
+          <button type="button" onclick="updateCartQty(${c.id}, -1)">−</button>
+          <span>${c.qty}</span>
+          <button type="button" onclick="updateCartQty(${c.id}, 1)">+</button>
+        </div>
+      </div>
+    `)
+    .join("");
+
+  if (cartCheckoutBtn) {
+    cartCheckoutBtn.onclick = null;
+    const lines = cart.map((c) => `• ${c.name} × ${c.qty} = ${c.price * c.qty} ريال`).join("\n");
+    const msg = `السلام عليكم، أرغب بطلب:\n${lines}\n\nالإجمالي: ${totalPrice} ريال`;
+    cartCheckoutBtn.href = `https://wa.me/${storeWhatsapp}?text=${encodeURIComponent(msg)}`;
+  }
+}
+
+renderCart();
 });
 
 window.addEventListener("appinstalled", () => {
@@ -659,6 +769,108 @@ if (pmQtyPlus) {
     updateWhatsappHref();
   });
 }
+
+// --- سلة الطلبات الجانبية والدفع عبر واتساب ---
+const CART_KEY = "wenak_cart_v1";
+const cartBtn = document.getElementById("cartBtn");
+const cartBadge = document.getElementById("cartBadge");
+const cartBackdrop = document.getElementById("cartBackdrop");
+const cartDrawer = document.getElementById("cartDrawer");
+const closeCartBtn = document.getElementById("closeCartBtn");
+const cartItemsList = document.getElementById("cartItemsList");
+const cartTotalEl = document.getElementById("cartTotal");
+const cartCheckoutBtn = document.getElementById("cartCheckoutBtn");
+
+let cart = [];
+try {
+  cart = JSON.parse(localStorage.getItem(CART_KEY) || "[]");
+} catch { cart = []; }
+
+function saveCart() {
+  try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch {}
+}
+
+function openCartDrawer() {
+  if (!cartDrawer || !cartBackdrop) return;
+  cartBackdrop.hidden = false;
+  cartDrawer.classList.add("open");
+}
+
+function closeCartDrawer() {
+  if (!cartDrawer || !cartBackdrop) return;
+  cartDrawer.classList.remove("open");
+  cartBackdrop.hidden = true;
+}
+
+if (cartBtn) cartBtn.addEventListener("click", openCartDrawer);
+if (closeCartBtn) closeCartBtn.addEventListener("click", closeCartDrawer);
+if (cartBackdrop) cartBackdrop.addEventListener("click", closeCartDrawer);
+
+function addToCart(item, qty = 1) {
+  const existing = cart.find((c) => c.id === item.id);
+  if (existing) existing.qty += qty;
+  else cart.push({ id: item.id, name: item.name, price: Number(item.price), image_url: item.image_url || "", qty });
+  saveCart();
+  renderCart();
+  showToast(`تمت إضافة ${item.name} للسلة ✓`);
+  openCartDrawer();
+}
+
+window.updateCartQty = (id, delta) => {
+  const idx = cart.findIndex((c) => c.id === id);
+  if (idx < 0) return;
+  cart[idx].qty += delta;
+  if (cart[idx].qty <= 0) cart.splice(idx, 1);
+  saveCart();
+  renderCart();
+};
+
+function renderCart() {
+  const totalCount = cart.reduce((s, c) => s + c.qty, 0);
+  const totalPrice = cart.reduce((s, c) => s + c.price * c.qty, 0);
+
+  if (cartBadge) {
+    cartBadge.textContent = String(totalCount);
+    cartBadge.hidden = totalCount === 0;
+  }
+  if (cartTotalEl) cartTotalEl.textContent = `${totalPrice} ريال`;
+
+  if (!cartItemsList) return;
+  if (!cart.length) {
+    cartItemsList.innerHTML = `<div class="cart-empty">سلة الطلبات فارغة حالياً</div>`;
+    if (cartCheckoutBtn) {
+      cartCheckoutBtn.href = "#";
+      cartCheckoutBtn.onclick = (e) => { e.preventDefault(); showToast("أضف أصنافاً للسلة أولاً"); };
+    }
+    return;
+  }
+
+  cartItemsList.innerHTML = cart
+    .map((c) => `
+      <div class="cart-item">
+        <img src="${c.image_url || "images/log.png"}" alt="">
+        <div class="cart-item-info">
+          <strong>${c.name}</strong>
+          <span>${c.price * c.qty} ريال</span>
+        </div>
+        <div class="cart-item-qty">
+          <button type="button" onclick="updateCartQty(${c.id}, -1)">−</button>
+          <span>${c.qty}</span>
+          <button type="button" onclick="updateCartQty(${c.id}, 1)">+</button>
+        </div>
+      </div>
+    `)
+    .join("");
+
+  if (cartCheckoutBtn) {
+    cartCheckoutBtn.onclick = null;
+    const lines = cart.map((c) => `• ${c.name} × ${c.qty} = ${c.price * c.qty} ريال`).join("\n");
+    const msg = `السلام عليكم، أرغب بطلب:\n${lines}\n\nالإجمالي: ${totalPrice} ريال`;
+    cartCheckoutBtn.href = `https://wa.me/${storeWhatsapp}?text=${encodeURIComponent(msg)}`;
+  }
+}
+
+renderCart();
   showToast("تم تثبيت التطبيق بنجاح ✓");
 });
 
@@ -773,6 +985,108 @@ if (pmQtyPlus) {
     updateWhatsappHref();
   });
 }
+
+// --- سلة الطلبات الجانبية والدفع عبر واتساب ---
+const CART_KEY = "wenak_cart_v1";
+const cartBtn = document.getElementById("cartBtn");
+const cartBadge = document.getElementById("cartBadge");
+const cartBackdrop = document.getElementById("cartBackdrop");
+const cartDrawer = document.getElementById("cartDrawer");
+const closeCartBtn = document.getElementById("closeCartBtn");
+const cartItemsList = document.getElementById("cartItemsList");
+const cartTotalEl = document.getElementById("cartTotal");
+const cartCheckoutBtn = document.getElementById("cartCheckoutBtn");
+
+let cart = [];
+try {
+  cart = JSON.parse(localStorage.getItem(CART_KEY) || "[]");
+} catch { cart = []; }
+
+function saveCart() {
+  try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch {}
+}
+
+function openCartDrawer() {
+  if (!cartDrawer || !cartBackdrop) return;
+  cartBackdrop.hidden = false;
+  cartDrawer.classList.add("open");
+}
+
+function closeCartDrawer() {
+  if (!cartDrawer || !cartBackdrop) return;
+  cartDrawer.classList.remove("open");
+  cartBackdrop.hidden = true;
+}
+
+if (cartBtn) cartBtn.addEventListener("click", openCartDrawer);
+if (closeCartBtn) closeCartBtn.addEventListener("click", closeCartDrawer);
+if (cartBackdrop) cartBackdrop.addEventListener("click", closeCartDrawer);
+
+function addToCart(item, qty = 1) {
+  const existing = cart.find((c) => c.id === item.id);
+  if (existing) existing.qty += qty;
+  else cart.push({ id: item.id, name: item.name, price: Number(item.price), image_url: item.image_url || "", qty });
+  saveCart();
+  renderCart();
+  showToast(`تمت إضافة ${item.name} للسلة ✓`);
+  openCartDrawer();
+}
+
+window.updateCartQty = (id, delta) => {
+  const idx = cart.findIndex((c) => c.id === id);
+  if (idx < 0) return;
+  cart[idx].qty += delta;
+  if (cart[idx].qty <= 0) cart.splice(idx, 1);
+  saveCart();
+  renderCart();
+};
+
+function renderCart() {
+  const totalCount = cart.reduce((s, c) => s + c.qty, 0);
+  const totalPrice = cart.reduce((s, c) => s + c.price * c.qty, 0);
+
+  if (cartBadge) {
+    cartBadge.textContent = String(totalCount);
+    cartBadge.hidden = totalCount === 0;
+  }
+  if (cartTotalEl) cartTotalEl.textContent = `${totalPrice} ريال`;
+
+  if (!cartItemsList) return;
+  if (!cart.length) {
+    cartItemsList.innerHTML = `<div class="cart-empty">سلة الطلبات فارغة حالياً</div>`;
+    if (cartCheckoutBtn) {
+      cartCheckoutBtn.href = "#";
+      cartCheckoutBtn.onclick = (e) => { e.preventDefault(); showToast("أضف أصنافاً للسلة أولاً"); };
+    }
+    return;
+  }
+
+  cartItemsList.innerHTML = cart
+    .map((c) => `
+      <div class="cart-item">
+        <img src="${c.image_url || "images/log.png"}" alt="">
+        <div class="cart-item-info">
+          <strong>${c.name}</strong>
+          <span>${c.price * c.qty} ريال</span>
+        </div>
+        <div class="cart-item-qty">
+          <button type="button" onclick="updateCartQty(${c.id}, -1)">−</button>
+          <span>${c.qty}</span>
+          <button type="button" onclick="updateCartQty(${c.id}, 1)">+</button>
+        </div>
+      </div>
+    `)
+    .join("");
+
+  if (cartCheckoutBtn) {
+    cartCheckoutBtn.onclick = null;
+    const lines = cart.map((c) => `• ${c.name} × ${c.qty} = ${c.price * c.qty} ريال`).join("\n");
+    const msg = `السلام عليكم، أرغب بطلب:\n${lines}\n\nالإجمالي: ${totalPrice} ريال`;
+    cartCheckoutBtn.href = `https://wa.me/${storeWhatsapp}?text=${encodeURIComponent(msg)}`;
+  }
+}
+
+renderCart();
     } else {
       const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
       showToast(isIos ? "للتثبيت: اضغط مشاركة ← إضافة للشاشة الرئيسية" : "للتثبيت: من قائمة المتصفح اختر تثبيت التطبيق");
@@ -881,3 +1195,105 @@ if (pmQtyPlus) {
     updateWhatsappHref();
   });
 }
+
+// --- سلة الطلبات الجانبية والدفع عبر واتساب ---
+const CART_KEY = "wenak_cart_v1";
+const cartBtn = document.getElementById("cartBtn");
+const cartBadge = document.getElementById("cartBadge");
+const cartBackdrop = document.getElementById("cartBackdrop");
+const cartDrawer = document.getElementById("cartDrawer");
+const closeCartBtn = document.getElementById("closeCartBtn");
+const cartItemsList = document.getElementById("cartItemsList");
+const cartTotalEl = document.getElementById("cartTotal");
+const cartCheckoutBtn = document.getElementById("cartCheckoutBtn");
+
+let cart = [];
+try {
+  cart = JSON.parse(localStorage.getItem(CART_KEY) || "[]");
+} catch { cart = []; }
+
+function saveCart() {
+  try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch {}
+}
+
+function openCartDrawer() {
+  if (!cartDrawer || !cartBackdrop) return;
+  cartBackdrop.hidden = false;
+  cartDrawer.classList.add("open");
+}
+
+function closeCartDrawer() {
+  if (!cartDrawer || !cartBackdrop) return;
+  cartDrawer.classList.remove("open");
+  cartBackdrop.hidden = true;
+}
+
+if (cartBtn) cartBtn.addEventListener("click", openCartDrawer);
+if (closeCartBtn) closeCartBtn.addEventListener("click", closeCartDrawer);
+if (cartBackdrop) cartBackdrop.addEventListener("click", closeCartDrawer);
+
+function addToCart(item, qty = 1) {
+  const existing = cart.find((c) => c.id === item.id);
+  if (existing) existing.qty += qty;
+  else cart.push({ id: item.id, name: item.name, price: Number(item.price), image_url: item.image_url || "", qty });
+  saveCart();
+  renderCart();
+  showToast(`تمت إضافة ${item.name} للسلة ✓`);
+  openCartDrawer();
+}
+
+window.updateCartQty = (id, delta) => {
+  const idx = cart.findIndex((c) => c.id === id);
+  if (idx < 0) return;
+  cart[idx].qty += delta;
+  if (cart[idx].qty <= 0) cart.splice(idx, 1);
+  saveCart();
+  renderCart();
+};
+
+function renderCart() {
+  const totalCount = cart.reduce((s, c) => s + c.qty, 0);
+  const totalPrice = cart.reduce((s, c) => s + c.price * c.qty, 0);
+
+  if (cartBadge) {
+    cartBadge.textContent = String(totalCount);
+    cartBadge.hidden = totalCount === 0;
+  }
+  if (cartTotalEl) cartTotalEl.textContent = `${totalPrice} ريال`;
+
+  if (!cartItemsList) return;
+  if (!cart.length) {
+    cartItemsList.innerHTML = `<div class="cart-empty">سلة الطلبات فارغة حالياً</div>`;
+    if (cartCheckoutBtn) {
+      cartCheckoutBtn.href = "#";
+      cartCheckoutBtn.onclick = (e) => { e.preventDefault(); showToast("أضف أصنافاً للسلة أولاً"); };
+    }
+    return;
+  }
+
+  cartItemsList.innerHTML = cart
+    .map((c) => `
+      <div class="cart-item">
+        <img src="${c.image_url || "images/log.png"}" alt="">
+        <div class="cart-item-info">
+          <strong>${c.name}</strong>
+          <span>${c.price * c.qty} ريال</span>
+        </div>
+        <div class="cart-item-qty">
+          <button type="button" onclick="updateCartQty(${c.id}, -1)">−</button>
+          <span>${c.qty}</span>
+          <button type="button" onclick="updateCartQty(${c.id}, 1)">+</button>
+        </div>
+      </div>
+    `)
+    .join("");
+
+  if (cartCheckoutBtn) {
+    cartCheckoutBtn.onclick = null;
+    const lines = cart.map((c) => `• ${c.name} × ${c.qty} = ${c.price * c.qty} ريال`).join("\n");
+    const msg = `السلام عليكم، أرغب بطلب:\n${lines}\n\nالإجمالي: ${totalPrice} ريال`;
+    cartCheckoutBtn.href = `https://wa.me/${storeWhatsapp}?text=${encodeURIComponent(msg)}`;
+  }
+}
+
+renderCart();
