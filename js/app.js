@@ -412,14 +412,7 @@ function openAdminPanel() {
   adminModal.hidden = false;
 }
 
-brandTitle.addEventListener("click", () => {
-  pinInput.value = "";
-  pinModal.hidden = false;
-  if (window.visualViewport) {
-    pinModal.style.height = `${window.visualViewport.height}px`;
-  }
-  setTimeout(() => pinInput.focus(), 50);
-});
+// لوحة التحكم متاحة الآن عبر المسار المستقل /admin.html
 
 closePinModal.addEventListener("click", () => {
   pinModal.hidden = true;

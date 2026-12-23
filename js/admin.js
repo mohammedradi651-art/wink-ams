@@ -1,0 +1,588 @@
+const ADMIN_PIN = "770326828";
+const SESSION_KEY = "wenak_admin_unlocked";
+
+const pinGate = document.getElementById("pinGate");
+const dashboard = document.getElementById("dashboard");
+const pinForm = document.getElementById("pinForm");
+const pinInput = document.getElementById("pinInput");
+const logoutBtn = document.getElementById("logoutBtn");
+const toast = document.getElementById("toast");
+
+const statCats = document.getElementById("statCats");
+const statItems = document.getElementById("statItems");
+const statSubs = document.getElementById("statSubs");
+
+const itemCategoryInput = document.getElementById("itemCategory");
+const adminCategoryPills = document.getElementById("adminCategoryPills");
+const adminItemsList = document.getElementById("adminItemsList");
+const adminCategoriesList = document.getElementById("adminCategoriesList");
+const adminItemSearch = document.getElementById("adminItemSearch");
+
+const bulkMoveBar = document.getElementById("bulkMoveBar");
+const bulkMoveCount = document.getElementById("bulkMoveCount");
+const bulkMoveTargets = document.getElementById("bulkMoveTargets");
+
+const addItemForm = document.getElementById("addItemForm");
+const itemFormTitle = document.getElementById("itemFormTitle");
+const itemSubmitBtn = document.getElementById("itemSubmitBtn");
+const cancelItemEdit = document.getElementById("cancelItemEdit");
+const itemImagePreview = document.getElementById("itemImagePreview");
+
+const addCategoryForm = document.getElementById("addCategoryForm");
+const catFormTitle = document.getElementById("catFormTitle");
+const catSubmitBtn = document.getElementById("catSubmitBtn");
+const cancelCatEdit = document.getElementById("cancelCatEdit");
+const catImagePreview = document.getElementById("catImagePreview");
+
+const notifSettingsForm = document.getElementById("notifSettingsForm");
+const instantNotifForm = document.getElementById("instantNotifForm");
+
+let cachedCategories = [];
+let cachedItems = [];
+let selectedCatId = null;
+let selectedItemIds = new Set();
+let editingItemId = null;
+let editingItemImage = "";
+let editingCatId = null;
+let editingCatImage = "";
+let toastTimer;
+
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove("show"), 2400);
+}
+
+function getHeaders(extra = {}) {
+  const cfg = window.SUPABASE_CONFIG;
+  return {
+    apikey: cfg.anonKey,
+    Authorization: `Bearer ${cfg.anonKey}`,
+    ...extra
+  };
+}
+
+function unlockDashboard() {
+  sessionStorage.setItem(SESSION_KEY, "1");
+  pinGate.hidden = true;
+  dashboard.hidden = false;
+  loadAllData();
+}
+
+if (sessionStorage.getItem(SESSION_KEY) === "1") {
+  unlockDashboard();
+} else {
+  setTimeout(() => pinInput.focus(), 100);
+}
+
+pinInput.addEventListener("input", () => {
+  if (pinInput.value.trim() === ADMIN_PIN) unlockDashboard();
+});
+
+pinForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (pinInput.value.trim() === ADMIN_PIN) unlockDashboard();
+  else {
+    showToast("الرمز السري غير صحيح");
+    pinInput.select();
+  }
+});
+
+logoutBtn.addEventListener("click", () => {
+  sessionStorage.removeItem(SESSION_KEY);
+  pinInput.value = "";
+  dashboard.hidden = true;
+  pinGate.hidden = false;
+  setTimeout(() => pinInput.focus(), 100);
+});
+
+document.querySelectorAll(".nav-tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll(".nav-tab").forEach((t) => t.classList.remove("active"));
+    document.querySelectorAll(".dash-panel").forEach((p) => (p.hidden = true));
+    tab.classList.add("active");
+    document.getElementById(tab.dataset.tab).hidden = false;
+  });
+});
+
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 700;
+        let { width, height } = img;
+        if (width > maxSide || height > maxSide) {
+          const ratio = Math.min(maxSide / width, maxSide / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL("image/jpeg", 0.82));
+      };
+      img.onerror = () => resolve(reader.result);
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function showPreview(box, src, label = "✓ تم اختيار الصورة بنجاح") {
+  if (!src) {
+    box.hidden = true;
+    return;
+  }
+  box.querySelector("img").src = src;
+  box.querySelector("span").textContent = label;
+  box.hidden = false;
+}
+
+function bindImagePreview(fileInput, previewBox) {
+  fileInput.addEventListener("change", async () => {
+    if (fileInput.files && fileInput.files[0]) {
+      const dataUrl = await fileToDataUrl(fileInput.files[0]);
+      showPreview(previewBox, dataUrl, "✓ تم اختيار الصورة بنجاح");
+      showToast("تم تجهيز الصورة بنجاح ✓");
+    }
+  });
+}
+
+bindImagePreview(document.getElementById("itemImageFile"), itemImagePreview);
+bindImagePreview(document.getElementById("catImageFile"), catImagePreview);
+
+function sendWithProgress(url, method, bodyObj, progressWrap, fillEl, textEl, submitBtn) {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url, true);
+    const headers = getHeaders({ "Content-Type": "application/json", Prefer: "return=representation" });
+    Object.entries(headers).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+
+    progressWrap.hidden = false;
+    fillEl.style.width = "10%";
+    textEl.textContent = "جاري الرفع... 10%";
+    submitBtn.disabled = true;
+
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) {
+        const pct = Math.min(95, Math.max(15, Math.round((e.loaded / e.total) * 100)));
+        fillEl.style.width = `${pct}%`;
+        textEl.textContent = `جاري الرفع... ${pct}%`;
+      }
+    };
+
+    xhr.onload = () => {
+      submitBtn.disabled = false;
+      if (xhr.status >= 200 && xhr.status < 300) {
+        fillEl.style.width = "100%";
+        textEl.textContent = "تم الرفع بنجاح ✓ 100%";
+        setTimeout(() => { progressWrap.hidden = true; }, 900);
+        try {
+          resolve({ ok: true, data: JSON.parse(xhr.responseText || "[]") });
+        } catch {
+          resolve({ ok: true, data: [] });
+        }
+      } else {
+        progressWrap.hidden = true;
+        resolve({ ok: false, data: null });
+      }
+    };
+
+    xhr.onerror = () => {
+      submitBtn.disabled = false;
+      progressWrap.hidden = true;
+      resolve({ ok: false, data: null });
+    };
+
+    xhr.send(JSON.stringify(bodyObj));
+  });
+}
+
+async function loadAllData() {
+  const cfg = window.SUPABASE_CONFIG;
+  const headers = getHeaders();
+  try {
+    const [catRes, itemRes, subRes, notifRes] = await Promise.all([
+      fetch(`${cfg.url}/rest/v1/categories?select=*&order=sort_order.asc,id.asc`, { headers }),
+      fetch(`${cfg.url}/rest/v1/menu_items?select=*,categories(name)&is_available=eq.true&order=sort_order.asc,id.asc`, { headers }),
+      fetch(`${cfg.url}/rest/v1/push_subscriptions?select=id`, { headers }),
+      fetch(`${cfg.url}/rest/v1/notification_settings?id=eq.1&select=*`, { headers })
+    ]);
+
+    if (catRes.ok) cachedCategories = await catRes.json();
+    if (itemRes.ok) cachedItems = await itemRes.json();
+    if (subRes.ok) {
+      const subs = await subRes.json();
+      statSubs.textContent = subs.length;
+    }
+    if (notifRes.ok) {
+      const rows = await notifRes.json();
+      if (rows?.[0]) {
+        document.getElementById("notifTitle").value = rows[0].title || "";
+        document.getElementById("notifBody").value = rows[0].body || "";
+        document.getElementById("notifTime").value = rows[0].send_time || "18:00";
+        document.getElementById("notifEnabled").checked = Boolean(rows[0].is_enabled);
+      }
+    }
+
+    statCats.textContent = cachedCategories.length;
+    statItems.textContent = cachedItems.length;
+    renderDashboard();
+  } catch {
+    showToast("تعذر الاتصال بقاعدة البيانات");
+  }
+}
+
+function renderDashboard() {
+  if (cachedCategories.length && (!selectedCatId || !cachedCategories.some((c) => c.id === selectedCatId))) {
+    selectedCatId = cachedCategories[0].id;
+  }
+  itemCategoryInput.value = selectedCatId ? String(selectedCatId) : "";
+
+  adminCategoryPills.innerHTML = cachedCategories
+    .map((c) => `<button type="button" class="cat-pill ${c.id === selectedCatId ? "active" : ""}" data-id="${c.id}">${c.name}</button>`)
+    .join("");
+
+  adminCategoryPills.querySelectorAll(".cat-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedCatId = Number(btn.dataset.id);
+      selectedItemIds.clear();
+      updateBulkBar();
+      itemCategoryInput.value = String(selectedCatId);
+      adminCategoryPills.querySelectorAll(".cat-pill").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderItemsList();
+    });
+  });
+
+  adminCategoriesList.innerHTML = cachedCategories
+    .map((c, idx) => `
+      <div class="item-row">
+        <div class="row-info">
+          <img src="${c.image_url}" alt="">
+          <div class="row-text"><strong>${c.name}</strong></div>
+        </div>
+        <div class="row-actions">
+          <button type="button" class="btn-move" onclick="moveCategory(${c.id}, -1)" ${idx === 0 ? "disabled" : ""}>▲</button>
+          <button type="button" class="btn-move" onclick="moveCategory(${c.id}, 1)" ${idx === cachedCategories.length - 1 ? "disabled" : ""}>▼</button>
+          <button type="button" class="btn-edit" onclick="editCategory(${c.id})">تعديل</button>
+          <button type="button" class="btn-del" onclick="deleteCategory(${c.id})">حذف</button>
+        </div>
+      </div>
+    `)
+    .join("");
+
+  renderItemsList();
+}
+
+function renderItemsList() {
+  const q = adminItemSearch.value.trim().toLowerCase();
+  const catItems = cachedItems.filter((i) => i.category_id === selectedCatId && (!q || i.name.toLowerCase().includes(q)));
+
+  adminItemsList.innerHTML = catItems.length
+    ? catItems
+        .map((item, idx) => `
+          <div class="item-row">
+            <div class="row-info">
+              <input type="checkbox" class="item-check" ${selectedItemIds.has(item.id) ? "checked" : ""} onchange="toggleSelectItem(${item.id}, this.checked)">
+              <img src="${item.image_url}" alt="">
+              <div class="row-text">
+                <strong>${item.name}</strong>
+                <span>${Number(item.price)} ريال</span>
+              </div>
+            </div>
+            <div class="row-actions">
+              <button type="button" class="btn-move" onclick="moveItem(${item.id}, -1)" ${idx === 0 ? "disabled" : ""}>▲</button>
+              <button type="button" class="btn-move" onclick="moveItem(${item.id}, 1)" ${idx === catItems.length - 1 ? "disabled" : ""}>▼</button>
+              <button type="button" class="btn-edit" onclick="editItem(${item.id})">تعديل</button>
+              <button type="button" class="btn-del" onclick="deleteItem(${item.id})">حذف</button>
+            </div>
+          </div>
+        `)
+        .join("")
+    : `<p style="text-align:center;color:rgba(255,255,255,.6);padding:20px 0;">لا توجد أصناف في هذا القسم</p>`;
+}
+
+adminItemSearch.addEventListener("input", renderItemsList);
+
+function updateBulkBar() {
+  const count = selectedItemIds.size;
+  if (!count) {
+    bulkMoveBar.hidden = true;
+    return;
+  }
+  bulkMoveBar.hidden = false;
+  bulkMoveCount.textContent = `نقل (${count}) إلى قسم:`;
+  bulkMoveTargets.innerHTML = cachedCategories
+    .filter((c) => c.id !== selectedCatId)
+    .map((c) => `<button type="button" class="cat-pill" onclick="moveSelectedToCategory(${c.id})">${c.name}</button>`)
+    .join("");
+}
+
+window.toggleSelectItem = (id, checked) => {
+  if (checked) selectedItemIds.add(id);
+  else selectedItemIds.delete(id);
+  updateBulkBar();
+};
+
+window.moveSelectedToCategory = async (targetCatId) => {
+  if (!selectedItemIds.size) return;
+  const ids = Array.from(selectedItemIds).join(",");
+  const cfg = window.SUPABASE_CONFIG;
+  const res = await fetch(`${cfg.url}/rest/v1/menu_items?id=in.(${ids})`, {
+    method: "PATCH",
+    headers: getHeaders({ "Content-Type": "application/json", Prefer: "return=minimal" }),
+    body: JSON.stringify({ category_id: targetCatId })
+  });
+  if (res.ok) {
+    const movedCount = selectedItemIds.size;
+    selectedItemIds.clear();
+    updateBulkBar();
+    showToast(`تم نقل ${movedCount} صنف بنجاح ✓`);
+    await loadAllData();
+  } else {
+    showToast("تعذر نقل الأصناف");
+  }
+};
+
+function resetItemForm() {
+  addItemForm.reset();
+  editingItemId = null;
+  editingItemImage = "";
+  itemFormTitle.textContent = "إضافة صنف جديد";
+  itemSubmitBtn.textContent = "إضافة الصنف";
+  cancelItemEdit.hidden = true;
+  itemImagePreview.hidden = true;
+}
+
+function resetCatForm() {
+  addCategoryForm.reset();
+  editingCatId = null;
+  editingCatImage = "";
+  catFormTitle.textContent = "إضافة قسم جديد";
+  catSubmitBtn.textContent = "إضافة القسم";
+  cancelCatEdit.hidden = true;
+  catImagePreview.hidden = true;
+}
+
+cancelItemEdit.addEventListener("click", resetItemForm);
+cancelCatEdit.addEventListener("click", resetCatForm);
+
+window.editItem = (id) => {
+  const item = cachedItems.find((i) => i.id === id);
+  if (!item) return;
+  editingItemId = id;
+  editingItemImage = item.image_url;
+  selectedCatId = item.category_id;
+  itemCategoryInput.value = String(item.category_id);
+  adminCategoryPills.querySelectorAll(".cat-pill").forEach((b) => {
+    b.classList.toggle("active", Number(b.dataset.id) === selectedCatId);
+  });
+  document.getElementById("itemName").value = item.name;
+  document.getElementById("itemPrice").value = item.price;
+  document.getElementById("itemImageFile").value = "";
+  showPreview(itemImagePreview, item.image_url, "✓ الصورة الحالية جاهزة (أو اختر صورة جديدة)");
+  itemFormTitle.textContent = `تعديل: ${item.name}`;
+  itemSubmitBtn.textContent = "حفظ تعديل الصنف";
+  cancelItemEdit.hidden = false;
+  addItemForm.scrollIntoView({ behavior: "smooth", block: "nearest" });
+};
+
+window.editCategory = (id) => {
+  const cat = cachedCategories.find((c) => c.id === id);
+  if (!cat) return;
+  editingCatId = id;
+  editingCatImage = cat.image_url;
+  document.getElementById("catName").value = cat.name;
+  document.getElementById("catImageFile").value = "";
+  showPreview(catImagePreview, cat.image_url, "✓ الصورة الحالية جاهزة (أو اختر صورة جديدة)");
+  catFormTitle.textContent = `تعديل: ${cat.name}`;
+  catSubmitBtn.textContent = "حفظ تعديل القسم";
+  cancelCatEdit.hidden = false;
+  addCategoryForm.scrollIntoView({ behavior: "smooth", block: "nearest" });
+};
+
+addItemForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const category_id = Number(itemCategoryInput.value);
+  const name = document.getElementById("itemName").value.trim();
+  const price = Number(document.getElementById("itemPrice").value);
+  const itemFile = document.getElementById("itemImageFile");
+  let image_url = itemFile.files && itemFile.files[0] ? await fileToDataUrl(itemFile.files[0]) : "";
+  if (!image_url && editingItemId) image_url = editingItemImage;
+  if (!category_id || !name || !image_url) return showToast("أكمل بيانات الصنف والصورة");
+
+  const cfg = window.SUPABASE_CONFIG;
+  const isEdit = Boolean(editingItemId);
+  const endpoint = isEdit ? `${cfg.url}/rest/v1/menu_items?id=eq.${editingItemId}` : `${cfg.url}/rest/v1/menu_items`;
+  const payload = isEdit
+    ? { name, price, image_url, category_id }
+    : { name, price, image_url, category_id, is_available: true, sort_order: cachedItems.length + 1 };
+
+  const res = await sendWithProgress(
+    endpoint,
+    isEdit ? "PATCH" : "POST",
+    payload,
+    document.getElementById("itemUploadProgress"),
+    document.getElementById("itemProgressFill"),
+    document.getElementById("itemProgressText"),
+    itemSubmitBtn
+  );
+
+  if (res.ok) {
+    resetItemForm();
+    showToast(isEdit ? "تم تعديل الصنف بنجاح ✓" : "تمت إضافة الصنف بنجاح ✓");
+    await loadAllData();
+  } else {
+    showToast(isEdit ? "تعذر تعديل الصنف" : "تعذر إضافة الصنف");
+  }
+});
+
+addCategoryForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = document.getElementById("catName").value.trim();
+  const catFile = document.getElementById("catImageFile");
+  let image_url = catFile.files && catFile.files[0] ? await fileToDataUrl(catFile.files[0]) : "";
+  if (!image_url && editingCatId) image_url = editingCatImage;
+  if (!name || !image_url) return showToast("أدخل اسم القسم وصورته");
+
+  const cfg = window.SUPABASE_CONFIG;
+  const isEdit = Boolean(editingCatId);
+  const endpoint = isEdit ? `${cfg.url}/rest/v1/categories?id=eq.${editingCatId}` : `${cfg.url}/rest/v1/categories`;
+  const payload = isEdit ? { name, image_url } : { name, image_url, sort_order: cachedCategories.length + 1 };
+
+  const res = await sendWithProgress(
+    endpoint,
+    isEdit ? "PATCH" : "POST",
+    payload,
+    document.getElementById("catUploadProgress"),
+    document.getElementById("catProgressFill"),
+    document.getElementById("catProgressText"),
+    catSubmitBtn
+  );
+
+  if (res.ok) {
+    resetCatForm();
+    showToast(isEdit ? "تم تعديل القسم بنجاح ✓" : "تمت إضافة القسم بنجاح ✓");
+    await loadAllData();
+  } else {
+    showToast(isEdit ? "تعذر تعديل القسم" : "تعذر إضافة القسم");
+  }
+});
+
+window.moveItem = async (id, direction) => {
+  const catItems = cachedItems.filter((i) => i.category_id === selectedCatId);
+  const idx = catItems.findIndex((i) => i.id === id);
+  const targetIdx = idx + direction;
+  if (idx < 0 || targetIdx < 0 || targetIdx >= catItems.length) return;
+
+  const current = catItems[idx];
+  const target = catItems[targetIdx];
+  const cOrder = current.sort_order ?? idx + 1;
+  const tOrder = target.sort_order ?? targetIdx + 1;
+
+  const cfg = window.SUPABASE_CONFIG;
+  const headers = getHeaders({ "Content-Type": "application/json", Prefer: "return=minimal" });
+  const [r1, r2] = await Promise.all([
+    fetch(`${cfg.url}/rest/v1/menu_items?id=eq.${current.id}`, { method: "PATCH", headers, body: JSON.stringify({ sort_order: cOrder === tOrder ? targetIdx + 1 : tOrder }) }),
+    fetch(`${cfg.url}/rest/v1/menu_items?id=eq.${target.id}`, { method: "PATCH", headers, body: JSON.stringify({ sort_order: cOrder === tOrder ? idx + 1 : cOrder }) })
+  ]);
+  if (r1.ok && r2.ok) {
+    showToast("تم تغيير ترتيب الصنف بنجاح ✓");
+    await loadAllData();
+  }
+};
+
+window.moveCategory = async (id, direction) => {
+  const idx = cachedCategories.findIndex((c) => c.id === id);
+  const targetIdx = idx + direction;
+  if (idx < 0 || targetIdx < 0 || targetIdx >= cachedCategories.length) return;
+
+  const current = cachedCategories[idx];
+  const target = cachedCategories[targetIdx];
+  const cOrder = current.sort_order ?? idx + 1;
+  const tOrder = target.sort_order ?? targetIdx + 1;
+
+  const cfg = window.SUPABASE_CONFIG;
+  const headers = getHeaders({ "Content-Type": "application/json", Prefer: "return=minimal" });
+  const [r1, r2] = await Promise.all([
+    fetch(`${cfg.url}/rest/v1/categories?id=eq.${current.id}`, { method: "PATCH", headers, body: JSON.stringify({ sort_order: cOrder === tOrder ? targetIdx + 1 : tOrder }) }),
+    fetch(`${cfg.url}/rest/v1/categories?id=eq.${target.id}`, { method: "PATCH", headers, body: JSON.stringify({ sort_order: cOrder === tOrder ? idx + 1 : cOrder }) })
+  ]);
+  if (r1.ok && r2.ok) {
+    showToast("تم تغيير ترتيب القسم بنجاح ✓");
+    await loadAllData();
+  }
+};
+
+window.deleteItem = async (id) => {
+  const cfg = window.SUPABASE_CONFIG;
+  const res = await fetch(`${cfg.url}/rest/v1/menu_items?id=eq.${id}`, { method: "DELETE", headers: getHeaders() });
+  if (res.ok) {
+    if (editingItemId === id) resetItemForm();
+    showToast("تم حذف الصنف بنجاح ✓");
+    await loadAllData();
+  } else {
+    showToast("تعذر حذف الصنف");
+  }
+};
+
+window.deleteCategory = async (id) => {
+  const cfg = window.SUPABASE_CONFIG;
+  const res = await fetch(`${cfg.url}/rest/v1/categories?id=eq.${id}`, { method: "DELETE", headers: getHeaders() });
+  if (res.ok) {
+    if (editingCatId === id) resetCatForm();
+    showToast("تم حذف القسم بنجاح ✓");
+    await loadAllData();
+  } else {
+    showToast("تعذر حذف القسم");
+  }
+};
+
+notifSettingsForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const cfg = window.SUPABASE_CONFIG;
+  const payload = {
+    id: 1,
+    title: document.getElementById("notifTitle").value.trim(),
+    body: document.getElementById("notifBody").value.trim(),
+    send_time: document.getElementById("notifTime").value || "18:00",
+    is_enabled: document.getElementById("notifEnabled").checked
+  };
+  const res = await fetch(`${cfg.url}/rest/v1/notification_settings?id=eq.1`, {
+    method: "PATCH",
+    headers: getHeaders({ "Content-Type": "application/json", Prefer: "return=minimal" }),
+    body: JSON.stringify(payload)
+  });
+  if (res.ok) showToast("تم حفظ إعدادات الإشعار التلقائي ✓");
+  else showToast("تعذر حفظ الإعدادات");
+});
+
+instantNotifForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const cfg = window.SUPABASE_CONFIG;
+  const title = document.getElementById("instantNotifTitle").value.trim();
+  const body = document.getElementById("instantNotifBody").value.trim();
+  if (!title || !body) return showToast("أدخل عنوان ونص الإشعار");
+
+  const res = await fetch(`${cfg.url}/functions/v1/send-push`, {
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ title, body })
+  });
+  if (res.ok) {
+    const data = await res.json().catch(() => ({}));
+    instantNotifForm.reset();
+    showToast(`تم إرسال الإشعار (${data.sent ?? 0}) بنجاح ✓`);
+  } else {
+    showToast("تعذر إرسال الإشعار");
+  }
+});

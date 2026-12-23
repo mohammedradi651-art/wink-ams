@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#8e0008">
+  <title>لوحة تحكم | منيو مطعم وينك امس</title>
+  <link rel="icon" type="image/png" href="images/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+  <div id="pinGate" class="pin-gate">
+    <div class="pin-card glass">
+      <img src="images/logo.png" alt="وينك امس" class="pin-logo">
+      <h1>لوحة تحكم وينك امس</h1>
+      <p>أدخل رمز الدخول للمتابعة</p>
+      <form id="pinForm" class="pin-form">
+        <input id="pinInput" type="password" inputmode="numeric" placeholder="•••••••••" autocomplete="off" required>
+        <button type="submit" class="btn-primary">دخول</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="dashboard" class="dashboard" hidden>
+    <header class="dash-header glass">
+      <div class="dash-brand">
+        <img src="images/logo.png" alt="وينك امس">
+        <div>
+          <h1>لوحة تحكم المنيو</h1>
+          <small>إدارة الأصناف والأقسام والإشعارات</small>
+        </div>
+      </div>
+      <div class="dash-stats">
+        <div class="stat-pill"><strong id="statCats">0</strong><span>الأقسام</span></div>
+        <div class="stat-pill"><strong id="statItems">0</strong><span>الأصناف</span></div>
+        <div class="stat-pill"><strong id="statSubs">0</strong><span>المشتركين</span></div>
+      </div>
+      <div class="dash-header-actions">
+        <a href="./" class="btn-ghost">عرض المنيو ↗</a>
+        <button type="button" id="logoutBtn" class="btn-ghost danger">خروج</button>
+      </div>
+    </header>
+
+    <div class="dash-layout">
+      <nav class="dash-nav glass">
+        <button type="button" class="nav-tab active" data-tab="itemsTab">🍔 الأصناف</button>
+        <button type="button" class="nav-tab" data-tab="categoriesTab">📂 الأقسام</button>
+        <button type="button" class="nav-tab" data-tab="notificationsTab">🔔 الإشعارات</button>
+      </nav>
+
+      <main class="dash-main">
+        <!-- تبويب الأصناف -->
+        <section id="itemsTab" class="dash-panel">
+          <div class="panel-grid">
+            <div class="card glass">
+              <h2 id="itemFormTitle">إضافة صنف جديد</h2>
+              <form id="addItemForm" class="form-stack">
+                <label class="field-label">القسم</label>
+                <input type="hidden" id="itemCategory" required>
+                <div id="adminCategoryPills" class="cat-pills"></div>
+
+                <label class="field-label" for="itemName">اسم الصنف</label>
+                <input id="itemName" type="text" placeholder="مثال: برجر دجاج" required>
+
+                <label class="field-label" for="itemPrice">السعر (ريال)</label>
+                <input id="itemPrice" type="number" step="0.01" min="0" placeholder="مثال: 1500" required>
+
+                <label class="field-label" for="itemImageFile">صورة الصنف</label>
+                <input id="itemImageFile" type="file" accept="image/*">
+
+                <div id="itemImagePreview" class="preview-box" hidden>
+                  <img alt="معاينة">
+                  <span>✓ تم اختيار الصورة بنجاح</span>
+                </div>
+
+                <div id="itemUploadProgress" class="upload-progress" hidden>
+                  <div class="progress-track"><span id="itemProgressFill"></span></div>
+                  <small id="itemProgressText">جاري الرفع... 0%</small>
+                </div>
+
+                <div class="form-actions">
+                  <button type="submit" id="itemSubmitBtn" class="btn-primary">إضافة الصنف</button>
+                  <button type="button" id="cancelItemEdit" class="btn-ghost" hidden>إلغاء التعديل</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card glass">
+              <div class="list-head">
+                <h2>قائمة الأصناف</h2>
+                <input id="adminItemSearch" type="search" placeholder="بحث داخل القسم..." class="mini-search">
+              </div>
+
+              <div id="bulkMoveBar" class="bulk-bar" hidden>
+                <span id="bulkMoveCount"></span>
+                <div id="bulkMoveTargets" class="cat-pills"></div>
+              </div>
+
+              <div id="adminItemsList" class="items-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- تبويب الأقسام -->
+        <section id="categoriesTab" class="dash-panel" hidden>
+          <div class="panel-grid">
+            <div class="card glass">
+              <h2 id="catFormTitle">إضافة قسم جديد</h2>
+              <form id="addCategoryForm" class="form-stack">
+                <label class="field-label" for="catName">اسم القسم</label>
+                <input id="catName" type="text" placeholder="مثال: العصائر" required>
+
+                <label class="field-label" for="catImageFile">صورة القسم</label>
+                <input id="catImageFile" type="file" accept="image/*">
+
+                <div id="catImagePreview" class="preview-box" hidden>
+                  <img alt="معاينة">
+                  <span>✓ تم اختيار الصورة بنجاح</span>
+                </div>
+
+                <div id="catUploadProgress" class="upload-progress" hidden>
+                  <div class="progress-track"><span id="catProgressFill"></span></div>
+                  <small id="catProgressText">جاري الرفع... 0%</small>
+                </div>
+
+                <div class="form-actions">
+                  <button type="submit" id="catSubmitBtn" class="btn-primary">إضافة القسم</button>
+                  <button type="button" id="cancelCatEdit" class="btn-ghost" hidden>إلغاء التعديل</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card glass">
+              <h2>ترتيب وإدارة الأقسام</h2>
+              <div id="adminCategoriesList" class="items-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- تبويب الإشعارات -->
+        <section id="notificationsTab" class="dash-panel" hidden>
+          <div class="panel-grid">
+            <div class="card glass">
+              <h2>الإشعار التلقائي اليومي</h2>
+              <form id="notifSettingsForm" class="form-stack">
+                <label class="field-label" for="notifTitle">عنوان الإشعار</label>
+                <input id="notifTitle" type="text" placeholder="عنوان الإشعار التلقائي" required>
+
+                <label class="field-label" for="notifBody">نص الإشعار</label>
+                <input id="notifBody" type="text" placeholder="نص الإشعار التلقائي" required>
+
+                <div class="time-row">
+                  <label for="notifTime">وقت الإرسال:</label>
+                  <input id="notifTime" type="time" value="18:00" required>
+                  <label class="toggle-label"><input id="notifEnabled" type="checkbox" checked> مفعّل</label>
+                </div>
+
+                <button type="submit" class="btn-primary">حفظ إعدادات الإشعار التلقائي</button>
+              </form>
+            </div>
+
+            <div class="card glass">
+              <h2>إرسال إشعار فوري لجميع العملاء</h2>
+              <form id="instantNotifForm" class="form-stack">
+                <label class="field-label" for="instantNotifTitle">عنوان الإشعار الفوري</label>
+                <input id="instantNotifTitle" type="text" placeholder="مثال: عرض خاص اليوم 🔥" required>
+
+                <label class="field-label" for="instantNotifBody">نص الإشعار الفوري</label>
+                <input id="instantNotifBody" type="text" placeholder="اكتب رسالتك للعملاء..." required>
+
+                <button type="submit" class="btn-primary">إرسال الإشعار الآن</button>
+              </form>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
