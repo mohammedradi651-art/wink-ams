@@ -109,3 +109,26 @@ create policy "Allow public write notification_settings"
 insert into public.notification_settings (id, title, body, send_time, is_enabled)
 values (1, 'مساء الخير من وينك امس 🍽️', 'حياكم الله على العشاء! تصفحوا المنيو واطلبوا ألذ الوجبات الآن', '18:00', true)
 on conflict (id) do nothing;
+
+
+-- 7. جدول إعدادات المتجر (رقم الواتساب)
+create table if not exists public.store_settings (
+  id int primary key default 1,
+  whatsapp_number text not null default '967770326828',
+  updated_at timestamptz default now()
+);
+
+alter table public.store_settings enable row level security;
+
+create policy "Allow public read store_settings"
+  on public.store_settings for select
+  using (true);
+
+create policy "Allow public write store_settings"
+  on public.store_settings for all
+  using (true)
+  with check (true);
+
+insert into public.store_settings (id, whatsapp_number)
+values (1, '967770326828')
+on conflict (id) do nothing;

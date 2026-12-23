@@ -32,6 +32,8 @@ const catFormTitle = document.getElementById("catFormTitle");
 const catSubmitBtn = document.getElementById("catSubmitBtn");
 const cancelCatEdit = document.getElementById("cancelCatEdit");
 const catImagePreview = document.getElementById("catImagePreview");
+const whatsappSettingsForm = document.getElementById("whatsappSettingsForm");
+const whatsappInput = document.getElementById("whatsappInput");
 
 let cachedCategories = [];
 let cachedItems = [];
@@ -206,13 +208,20 @@ async function loadAllData() {
   const cfg = window.SUPABASE_CONFIG;
   const headers = getHeaders();
   try {
-    const [catRes, itemRes] = await Promise.all([
+    const [catRes, itemRes, setRes] = await Promise.all([
       fetch(`${cfg.url}/rest/v1/categories?select=*&order=sort_order.asc,id.asc`, { headers }),
-      fetch(`${cfg.url}/rest/v1/menu_items?select=*,categories(name)&is_available=eq.true&order=sort_order.asc,id.asc`, { headers })
+      fetch(`${cfg.url}/rest/v1/menu_items?select=*,categories(name)&is_available=eq.true&order=sort_order.asc,id.asc`, { headers }),
+      fetch(`${cfg.url}/rest/v1/store_settings?id=eq.1&select=whatsapp_number`, { headers })
     ]);
 
     if (catRes.ok) cachedCategories = await catRes.json();
     if (itemRes.ok) cachedItems = await itemRes.json();
+    if (setRes.ok) {
+      const sRows = await setRes.json();
+      if (sRows?.[0]?.whatsapp_number && whatsappInput) {
+        whatsappInput.value = sRows[0].whatsapp_number;
+      }
+    }
 
     statCats.textContent = cachedCategories.length;
     statItems.textContent = cachedItems.length;
@@ -527,3 +536,19 @@ window.deleteCategory = async (id) => {
     showToast("تعذر حذف القسم");
   }
 };
+
+if (whatsappSettingsForm) {
+  whatsappSettingsForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const num = whatsappInput.value.replace(/\D/g, "");
+    if (!num) return showToast("أدخل رقم واتساب صحيح");
+    const cfg = window.SUPABASE_CONFIG;
+    const res = await fetch(`${cfg.url}/rest/v1/store_settings?id=eq.1`, {
+      method: "PATCH",
+      headers: getHeaders({ "Content-Type": "application/json", Prefer: "return=minimal" }),
+      body: JSON.stringify({ whatsapp_number: num })
+    });
+    if (res.ok) showToast("تم حفظ رقم الواتساب بنجاح ✓");
+    else showToast("تأكد من تنفيذ جدول store_settings في Supabase");
+  });
+}

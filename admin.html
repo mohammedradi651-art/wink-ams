@@ -47,6 +47,7 @@
       <nav class="dash-nav glass">
         <button type="button" class="nav-tab active" data-tab="itemsTab">🍔 الأصناف</button>
         <button type="button" class="nav-tab" data-tab="categoriesTab">📂 الأقسام</button>
+        <button type="button" class="nav-tab" data-tab="settingsTab">⚙️ الإعدادات</button>
       </nav>
 
       <main class="dash-main">
@@ -134,6 +135,20 @@
             <div class="card glass">
               <h2>ترتيب وإدارة الأقسام</h2>
               <div id="adminCategoriesList" class="items-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- تبويب الإعدادات -->
+        <section id="settingsTab" class="dash-panel" hidden>
+          <div class="panel-grid">
+            <div class="card glass">
+              <h2>رقم واتساب الطلبات</h2>
+              <form id="whatsappSettingsForm" class="form-stack">
+                <label class="field-label" for="whatsappInput">رقم الواتساب (مع رمز الدولة بدون +)</label>
+                <input id="whatsappInput" type="text" inputmode="numeric" placeholder="مثال: 967770326828" required>
+                <button type="submit" class="btn-primary">حفظ رقم الواتساب</button>
+              </form>
             </div>
           </div>
         </section>

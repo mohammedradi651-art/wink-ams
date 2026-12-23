@@ -159,6 +159,7 @@ function renderMenuItems(items) {
       ${imgHtml}
       <div class="food-info"><h3>${item.name}</h3><strong class="price">${Number(item.price)} <small>ريال</small></strong></div>
     `;
+    article.addEventListener("click", () => openProductModal(item));
     foodGrid.appendChild(article);
   });
 }
@@ -834,12 +835,212 @@ window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
   updatePwaActionsVisibility();
+
+// --- نافذة تفاصيل المنتج والطلب عبر واتساب ---
+const productModal = document.getElementById("productModal");
+const closeProductModal = document.getElementById("closeProductModal");
+const pmImage = document.getElementById("pmImage");
+const pmCategory = document.getElementById("pmCategory");
+const pmName = document.getElementById("pmName");
+const pmDesc = document.getElementById("pmDesc");
+const pmPrice = document.getElementById("pmPrice");
+const pmQty = document.getElementById("pmQty");
+const pmQtyMinus = document.getElementById("pmQtyMinus");
+const pmQtyPlus = document.getElementById("pmQtyPlus");
+const pmWhatsappBtn = document.getElementById("pmWhatsappBtn");
+
+let storeWhatsapp = "967770326828";
+let currentProduct = null;
+let currentQty = 1;
+
+async function loadStoreWhatsapp() {
+  try {
+    const cfg = window.SUPABASE_CONFIG;
+    const res = await fetch(`${cfg.url}/rest/v1/store_settings?id=eq.1&select=whatsapp_number`, {
+      headers: getSupabaseHeaders()
+    });
+    if (!res.ok) return;
+    const rows = await res.json();
+    if (rows?.[0]?.whatsapp_number) {
+      storeWhatsapp = rows[0].whatsapp_number.replace(/\D/g, "");
+    }
+  } catch {}
+}
+loadStoreWhatsapp();
+
+function generateAutoDescription(item) {
+  const name = (item.name || "").trim();
+  const cat = (item.categories?.name || "").trim();
+  if (cat.includes("عصائر") || name.includes("عصير") || name.includes("توت") || name.includes("ليمون") || name.includes("مانجو")) {
+    return `${name} طازج محضّر يومياً من أجود الفواكه الطبيعية بمذاق منعش وجودة عالية.`;
+  }
+  if (cat.includes("شاورما") || name.includes("شاورما") || name.includes("شورما")) {
+    return `${name} متبّل على طريقتنا الخاصة ومشوي بعناية ليصلك ساخناً بطعم أصيل لا يُقاوم.`;
+  }
+  if (cat.includes("بروست") || name.includes("بروست") || name.includes("تشكن") || name.includes("اصابع")) {
+    return `${name} مقرمش وذهبي متبّل بخلطتنا السرية ومحضّر طازجاً ليرضي ذوقك.`;
+  }
+  if (cat.includes("برجر") || name.includes("برجر") || name.includes("فطائر") || name.includes("فلافل") || name.includes("طعمية")) {
+    return `${name} محضّر طازجاً بمكونات مختارة وخبز شهي ليمنحك وجبة متكاملة ولذيذة.`;
+  }
+  return `${name} محضّر بعناية فائقة وبأجود المكونات الطازجة ليصلك بمذاق مطعم وينك امس الأصيل.`;
+}
+
+function updateWhatsappHref() {
+  if (!currentProduct || !pmWhatsappBtn) return;
+  const unitPrice = Number(currentProduct.price);
+  const total = unitPrice * currentQty;
+  const msg = `السلام عليكم، أرغب بطلب:\n• الصنف: ${currentProduct.name}\n• الكمية: ${currentQty}\n• السعر: ${total} ريال`;
+  pmWhatsappBtn.href = `https://wa.me/${storeWhatsapp}?text=${encodeURIComponent(msg)}`;
+}
+
+function openProductModal(item) {
+  if (!productModal) return;
+  currentProduct = item;
+  currentQty = 1;
+  pmImage.src = item.image_url || "images/log.png";
+  pmImage.alt = item.name;
+  pmCategory.textContent = item.categories?.name || "منيو وينك امس";
+  pmName.textContent = item.name;
+  pmDesc.textContent = generateAutoDescription(item);
+  pmPrice.textContent = `${Number(item.price)} ريال`;
+  pmQty.textContent = "1";
+  updateWhatsappHref();
+  productModal.hidden = false;
+}
+
+if (closeProductModal) {
+  closeProductModal.addEventListener("click", () => { productModal.hidden = true; });
+}
+if (productModal) {
+  productModal.addEventListener("click", (e) => {
+    if (e.target === productModal) productModal.hidden = true;
+  });
+}
+if (pmQtyMinus) {
+  pmQtyMinus.addEventListener("click", () => {
+    if (currentQty > 1) {
+      currentQty--;
+      pmQty.textContent = String(currentQty);
+      pmPrice.textContent = `${Number(currentProduct.price) * currentQty} ريال`;
+      updateWhatsappHref();
+    }
+  });
+}
+if (pmQtyPlus) {
+  pmQtyPlus.addEventListener("click", () => {
+    currentQty++;
+    pmQty.textContent = String(currentQty);
+    pmPrice.textContent = `${Number(currentProduct.price) * currentQty} ريال`;
+    updateWhatsappHref();
+  });
+}
 });
 
 window.addEventListener("appinstalled", () => {
   deferredInstallPrompt = null;
   isAppInstalled = true;
   updatePwaActionsVisibility();
+
+// --- نافذة تفاصيل المنتج والطلب عبر واتساب ---
+const productModal = document.getElementById("productModal");
+const closeProductModal = document.getElementById("closeProductModal");
+const pmImage = document.getElementById("pmImage");
+const pmCategory = document.getElementById("pmCategory");
+const pmName = document.getElementById("pmName");
+const pmDesc = document.getElementById("pmDesc");
+const pmPrice = document.getElementById("pmPrice");
+const pmQty = document.getElementById("pmQty");
+const pmQtyMinus = document.getElementById("pmQtyMinus");
+const pmQtyPlus = document.getElementById("pmQtyPlus");
+const pmWhatsappBtn = document.getElementById("pmWhatsappBtn");
+
+let storeWhatsapp = "967770326828";
+let currentProduct = null;
+let currentQty = 1;
+
+async function loadStoreWhatsapp() {
+  try {
+    const cfg = window.SUPABASE_CONFIG;
+    const res = await fetch(`${cfg.url}/rest/v1/store_settings?id=eq.1&select=whatsapp_number`, {
+      headers: getSupabaseHeaders()
+    });
+    if (!res.ok) return;
+    const rows = await res.json();
+    if (rows?.[0]?.whatsapp_number) {
+      storeWhatsapp = rows[0].whatsapp_number.replace(/\D/g, "");
+    }
+  } catch {}
+}
+loadStoreWhatsapp();
+
+function generateAutoDescription(item) {
+  const name = (item.name || "").trim();
+  const cat = (item.categories?.name || "").trim();
+  if (cat.includes("عصائر") || name.includes("عصير") || name.includes("توت") || name.includes("ليمون") || name.includes("مانجو")) {
+    return `${name} طازج محضّر يومياً من أجود الفواكه الطبيعية بمذاق منعش وجودة عالية.`;
+  }
+  if (cat.includes("شاورما") || name.includes("شاورما") || name.includes("شورما")) {
+    return `${name} متبّل على طريقتنا الخاصة ومشوي بعناية ليصلك ساخناً بطعم أصيل لا يُقاوم.`;
+  }
+  if (cat.includes("بروست") || name.includes("بروست") || name.includes("تشكن") || name.includes("اصابع")) {
+    return `${name} مقرمش وذهبي متبّل بخلطتنا السرية ومحضّر طازجاً ليرضي ذوقك.`;
+  }
+  if (cat.includes("برجر") || name.includes("برجر") || name.includes("فطائر") || name.includes("فلافل") || name.includes("طعمية")) {
+    return `${name} محضّر طازجاً بمكونات مختارة وخبز شهي ليمنحك وجبة متكاملة ولذيذة.`;
+  }
+  return `${name} محضّر بعناية فائقة وبأجود المكونات الطازجة ليصلك بمذاق مطعم وينك امس الأصيل.`;
+}
+
+function updateWhatsappHref() {
+  if (!currentProduct || !pmWhatsappBtn) return;
+  const unitPrice = Number(currentProduct.price);
+  const total = unitPrice * currentQty;
+  const msg = `السلام عليكم، أرغب بطلب:\n• الصنف: ${currentProduct.name}\n• الكمية: ${currentQty}\n• السعر: ${total} ريال`;
+  pmWhatsappBtn.href = `https://wa.me/${storeWhatsapp}?text=${encodeURIComponent(msg)}`;
+}
+
+function openProductModal(item) {
+  if (!productModal) return;
+  currentProduct = item;
+  currentQty = 1;
+  pmImage.src = item.image_url || "images/log.png";
+  pmImage.alt = item.name;
+  pmCategory.textContent = item.categories?.name || "منيو وينك امس";
+  pmName.textContent = item.name;
+  pmDesc.textContent = generateAutoDescription(item);
+  pmPrice.textContent = `${Number(item.price)} ريال`;
+  pmQty.textContent = "1";
+  updateWhatsappHref();
+  productModal.hidden = false;
+}
+
+if (closeProductModal) {
+  closeProductModal.addEventListener("click", () => { productModal.hidden = true; });
+}
+if (productModal) {
+  productModal.addEventListener("click", (e) => {
+    if (e.target === productModal) productModal.hidden = true;
+  });
+}
+if (pmQtyMinus) {
+  pmQtyMinus.addEventListener("click", () => {
+    if (currentQty > 1) {
+      currentQty--;
+      pmQty.textContent = String(currentQty);
+      pmPrice.textContent = `${Number(currentProduct.price) * currentQty} ريال`;
+      updateWhatsappHref();
+    }
+  });
+}
+if (pmQtyPlus) {
+  pmQtyPlus.addEventListener("click", () => {
+    currentQty++;
+    pmQty.textContent = String(currentQty);
+    pmPrice.textContent = `${Number(currentProduct.price) * currentQty} ريال`;
+    updateWhatsappHref();
+  });
+}
   showToast("تم تثبيت التطبيق بنجاح ✓");
 });
 
@@ -854,6 +1055,106 @@ if (installAppBtn) {
         isAppInstalled = true;
       }
       updatePwaActionsVisibility();
+
+// --- نافذة تفاصيل المنتج والطلب عبر واتساب ---
+const productModal = document.getElementById("productModal");
+const closeProductModal = document.getElementById("closeProductModal");
+const pmImage = document.getElementById("pmImage");
+const pmCategory = document.getElementById("pmCategory");
+const pmName = document.getElementById("pmName");
+const pmDesc = document.getElementById("pmDesc");
+const pmPrice = document.getElementById("pmPrice");
+const pmQty = document.getElementById("pmQty");
+const pmQtyMinus = document.getElementById("pmQtyMinus");
+const pmQtyPlus = document.getElementById("pmQtyPlus");
+const pmWhatsappBtn = document.getElementById("pmWhatsappBtn");
+
+let storeWhatsapp = "967770326828";
+let currentProduct = null;
+let currentQty = 1;
+
+async function loadStoreWhatsapp() {
+  try {
+    const cfg = window.SUPABASE_CONFIG;
+    const res = await fetch(`${cfg.url}/rest/v1/store_settings?id=eq.1&select=whatsapp_number`, {
+      headers: getSupabaseHeaders()
+    });
+    if (!res.ok) return;
+    const rows = await res.json();
+    if (rows?.[0]?.whatsapp_number) {
+      storeWhatsapp = rows[0].whatsapp_number.replace(/\D/g, "");
+    }
+  } catch {}
+}
+loadStoreWhatsapp();
+
+function generateAutoDescription(item) {
+  const name = (item.name || "").trim();
+  const cat = (item.categories?.name || "").trim();
+  if (cat.includes("عصائر") || name.includes("عصير") || name.includes("توت") || name.includes("ليمون") || name.includes("مانجو")) {
+    return `${name} طازج محضّر يومياً من أجود الفواكه الطبيعية بمذاق منعش وجودة عالية.`;
+  }
+  if (cat.includes("شاورما") || name.includes("شاورما") || name.includes("شورما")) {
+    return `${name} متبّل على طريقتنا الخاصة ومشوي بعناية ليصلك ساخناً بطعم أصيل لا يُقاوم.`;
+  }
+  if (cat.includes("بروست") || name.includes("بروست") || name.includes("تشكن") || name.includes("اصابع")) {
+    return `${name} مقرمش وذهبي متبّل بخلطتنا السرية ومحضّر طازجاً ليرضي ذوقك.`;
+  }
+  if (cat.includes("برجر") || name.includes("برجر") || name.includes("فطائر") || name.includes("فلافل") || name.includes("طعمية")) {
+    return `${name} محضّر طازجاً بمكونات مختارة وخبز شهي ليمنحك وجبة متكاملة ولذيذة.`;
+  }
+  return `${name} محضّر بعناية فائقة وبأجود المكونات الطازجة ليصلك بمذاق مطعم وينك امس الأصيل.`;
+}
+
+function updateWhatsappHref() {
+  if (!currentProduct || !pmWhatsappBtn) return;
+  const unitPrice = Number(currentProduct.price);
+  const total = unitPrice * currentQty;
+  const msg = `السلام عليكم، أرغب بطلب:\n• الصنف: ${currentProduct.name}\n• الكمية: ${currentQty}\n• السعر: ${total} ريال`;
+  pmWhatsappBtn.href = `https://wa.me/${storeWhatsapp}?text=${encodeURIComponent(msg)}`;
+}
+
+function openProductModal(item) {
+  if (!productModal) return;
+  currentProduct = item;
+  currentQty = 1;
+  pmImage.src = item.image_url || "images/log.png";
+  pmImage.alt = item.name;
+  pmCategory.textContent = item.categories?.name || "منيو وينك امس";
+  pmName.textContent = item.name;
+  pmDesc.textContent = generateAutoDescription(item);
+  pmPrice.textContent = `${Number(item.price)} ريال`;
+  pmQty.textContent = "1";
+  updateWhatsappHref();
+  productModal.hidden = false;
+}
+
+if (closeProductModal) {
+  closeProductModal.addEventListener("click", () => { productModal.hidden = true; });
+}
+if (productModal) {
+  productModal.addEventListener("click", (e) => {
+    if (e.target === productModal) productModal.hidden = true;
+  });
+}
+if (pmQtyMinus) {
+  pmQtyMinus.addEventListener("click", () => {
+    if (currentQty > 1) {
+      currentQty--;
+      pmQty.textContent = String(currentQty);
+      pmPrice.textContent = `${Number(currentProduct.price) * currentQty} ريال`;
+      updateWhatsappHref();
+    }
+  });
+}
+if (pmQtyPlus) {
+  pmQtyPlus.addEventListener("click", () => {
+    currentQty++;
+    pmQty.textContent = String(currentQty);
+    pmPrice.textContent = `${Number(currentProduct.price) * currentQty} ريال`;
+    updateWhatsappHref();
+  });
+}
     } else {
       const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
       showToast(isIos ? "للتثبيت: اضغط مشاركة ← إضافة للشاشة الرئيسية" : "للتثبيت: من قائمة المتصفح اختر تثبيت التطبيق");
@@ -862,3 +1163,103 @@ if (installAppBtn) {
 }
 
 updatePwaActionsVisibility();
+
+// --- نافذة تفاصيل المنتج والطلب عبر واتساب ---
+const productModal = document.getElementById("productModal");
+const closeProductModal = document.getElementById("closeProductModal");
+const pmImage = document.getElementById("pmImage");
+const pmCategory = document.getElementById("pmCategory");
+const pmName = document.getElementById("pmName");
+const pmDesc = document.getElementById("pmDesc");
+const pmPrice = document.getElementById("pmPrice");
+const pmQty = document.getElementById("pmQty");
+const pmQtyMinus = document.getElementById("pmQtyMinus");
+const pmQtyPlus = document.getElementById("pmQtyPlus");
+const pmWhatsappBtn = document.getElementById("pmWhatsappBtn");
+
+let storeWhatsapp = "967770326828";
+let currentProduct = null;
+let currentQty = 1;
+
+async function loadStoreWhatsapp() {
+  try {
+    const cfg = window.SUPABASE_CONFIG;
+    const res = await fetch(`${cfg.url}/rest/v1/store_settings?id=eq.1&select=whatsapp_number`, {
+      headers: getSupabaseHeaders()
+    });
+    if (!res.ok) return;
+    const rows = await res.json();
+    if (rows?.[0]?.whatsapp_number) {
+      storeWhatsapp = rows[0].whatsapp_number.replace(/\D/g, "");
+    }
+  } catch {}
+}
+loadStoreWhatsapp();
+
+function generateAutoDescription(item) {
+  const name = (item.name || "").trim();
+  const cat = (item.categories?.name || "").trim();
+  if (cat.includes("عصائر") || name.includes("عصير") || name.includes("توت") || name.includes("ليمون") || name.includes("مانجو")) {
+    return `${name} طازج محضّر يومياً من أجود الفواكه الطبيعية بمذاق منعش وجودة عالية.`;
+  }
+  if (cat.includes("شاورما") || name.includes("شاورما") || name.includes("شورما")) {
+    return `${name} متبّل على طريقتنا الخاصة ومشوي بعناية ليصلك ساخناً بطعم أصيل لا يُقاوم.`;
+  }
+  if (cat.includes("بروست") || name.includes("بروست") || name.includes("تشكن") || name.includes("اصابع")) {
+    return `${name} مقرمش وذهبي متبّل بخلطتنا السرية ومحضّر طازجاً ليرضي ذوقك.`;
+  }
+  if (cat.includes("برجر") || name.includes("برجر") || name.includes("فطائر") || name.includes("فلافل") || name.includes("طعمية")) {
+    return `${name} محضّر طازجاً بمكونات مختارة وخبز شهي ليمنحك وجبة متكاملة ولذيذة.`;
+  }
+  return `${name} محضّر بعناية فائقة وبأجود المكونات الطازجة ليصلك بمذاق مطعم وينك امس الأصيل.`;
+}
+
+function updateWhatsappHref() {
+  if (!currentProduct || !pmWhatsappBtn) return;
+  const unitPrice = Number(currentProduct.price);
+  const total = unitPrice * currentQty;
+  const msg = `السلام عليكم، أرغب بطلب:\n• الصنف: ${currentProduct.name}\n• الكمية: ${currentQty}\n• السعر: ${total} ريال`;
+  pmWhatsappBtn.href = `https://wa.me/${storeWhatsapp}?text=${encodeURIComponent(msg)}`;
+}
+
+function openProductModal(item) {
+  if (!productModal) return;
+  currentProduct = item;
+  currentQty = 1;
+  pmImage.src = item.image_url || "images/log.png";
+  pmImage.alt = item.name;
+  pmCategory.textContent = item.categories?.name || "منيو وينك امس";
+  pmName.textContent = item.name;
+  pmDesc.textContent = generateAutoDescription(item);
+  pmPrice.textContent = `${Number(item.price)} ريال`;
+  pmQty.textContent = "1";
+  updateWhatsappHref();
+  productModal.hidden = false;
+}
+
+if (closeProductModal) {
+  closeProductModal.addEventListener("click", () => { productModal.hidden = true; });
+}
+if (productModal) {
+  productModal.addEventListener("click", (e) => {
+    if (e.target === productModal) productModal.hidden = true;
+  });
+}
+if (pmQtyMinus) {
+  pmQtyMinus.addEventListener("click", () => {
+    if (currentQty > 1) {
+      currentQty--;
+      pmQty.textContent = String(currentQty);
+      pmPrice.textContent = `${Number(currentProduct.price) * currentQty} ريال`;
+      updateWhatsappHref();
+    }
+  });
+}
+if (pmQtyPlus) {
+  pmQtyPlus.addEventListener("click", () => {
+    currentQty++;
+    pmQty.textContent = String(currentQty);
+    pmPrice.textContent = `${Number(currentProduct.price) * currentQty} ريال`;
+    updateWhatsappHref();
+  });
+}

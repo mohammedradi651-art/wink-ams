@@ -212,6 +212,20 @@ button { cursor: pointer; }
   0%, 100% { transform:translateY(0) scale(1); opacity:.88; }
   50% { transform:translateY(-2px) scale(1.08); opacity:1; }
 }
+.food-card { cursor:pointer; }
+.product-modal-card { position:relative; width:min(420px,92%); padding:0; overflow:hidden; border-radius:24px; }
+.product-close { position:absolute; top:12px; left:12px; z-index:2; background:rgba(0,0,0,.55); }
+.product-modal-img { width:100%; height:230px; object-fit:cover; display:block; }
+.product-modal-body { padding:16px 18px 20px; display:flex; flex-direction:column; gap:10px; }
+.pm-cat-badge { align-self:flex-start; font-size:11.5px; font-weight:700; padding:4px 10px; border-radius:999px; background:rgba(255,47,59,.22); border:1px solid rgba(255,112,118,.45); color:#fecaca; }
+.product-modal-body h3 { margin:0; font-size:20px; font-weight:800; }
+.product-desc { margin:0; font-size:13.5px; line-height:1.65; color:rgba(255,255,255,.82); }
+.pm-price-qty { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:4px 0 6px; }
+.pm-price { font-size:20px; font-weight:800; color:#fde68a; }
+.qty-row { display:flex; align-items:center; gap:10px; background:rgba(255,255,255,.1); border:1px solid var(--line); border-radius:12px; padding:4px 8px; }
+.qty-row button { width:28px; height:28px; border-radius:8px; border:0; background:rgba(255,255,255,.16); color:#fff; font-size:16px; font-weight:800; }
+.qty-row span { min-width:20px; text-align:center; font-weight:700; font-size:15px; }
+.whatsapp-order-btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:13px; border-radius:14px; background:linear-gradient(135deg,#25d366,#128c7e); color:#fff; font-size:15px; font-weight:800; text-decoration:none; box-shadow:0 8px 20px rgba(18,140,126,.4); }
 .admin-del { border:1px solid rgba(248,113,113,.45); background:rgba(239,68,68,.22); color:#fecaca; border-radius:10px; padding:6px 10px; font-size:12.5px; font-weight:600; cursor:pointer; }
 .toast { z-index:9999 !important; }
 .brand-logo { width:76px; height:76px; object-fit:contain; display:block; margin:0 auto 4px; filter:drop-shadow(0 6px 14px rgba(0,0,0,.35)); }
