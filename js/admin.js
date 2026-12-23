@@ -10,7 +10,6 @@ const toast = document.getElementById("toast");
 
 const statCats = document.getElementById("statCats");
 const statItems = document.getElementById("statItems");
-const statSubs = document.getElementById("statSubs");
 
 const itemCategoryInput = document.getElementById("itemCategory");
 const adminCategoryPills = document.getElementById("adminCategoryPills");
@@ -33,9 +32,6 @@ const catFormTitle = document.getElementById("catFormTitle");
 const catSubmitBtn = document.getElementById("catSubmitBtn");
 const cancelCatEdit = document.getElementById("cancelCatEdit");
 const catImagePreview = document.getElementById("catImagePreview");
-
-const notifSettingsForm = document.getElementById("notifSettingsForm");
-const instantNotifForm = document.getElementById("instantNotifForm");
 
 let cachedCategories = [];
 let cachedItems = [];
@@ -210,28 +206,13 @@ async function loadAllData() {
   const cfg = window.SUPABASE_CONFIG;
   const headers = getHeaders();
   try {
-    const [catRes, itemRes, subRes, notifRes] = await Promise.all([
+    const [catRes, itemRes] = await Promise.all([
       fetch(`${cfg.url}/rest/v1/categories?select=*&order=sort_order.asc,id.asc`, { headers }),
-      fetch(`${cfg.url}/rest/v1/menu_items?select=*,categories(name)&is_available=eq.true&order=sort_order.asc,id.asc`, { headers }),
-      fetch(`${cfg.url}/rest/v1/push_subscriptions?select=id`, { headers }),
-      fetch(`${cfg.url}/rest/v1/notification_settings?id=eq.1&select=*`, { headers })
+      fetch(`${cfg.url}/rest/v1/menu_items?select=*,categories(name)&is_available=eq.true&order=sort_order.asc,id.asc`, { headers })
     ]);
 
     if (catRes.ok) cachedCategories = await catRes.json();
     if (itemRes.ok) cachedItems = await itemRes.json();
-    if (subRes.ok) {
-      const subs = await subRes.json();
-      statSubs.textContent = subs.length;
-    }
-    if (notifRes.ok) {
-      const rows = await notifRes.json();
-      if (rows?.[0]) {
-        document.getElementById("notifTitle").value = rows[0].title || "";
-        document.getElementById("notifBody").value = rows[0].body || "";
-        document.getElementById("notifTime").value = rows[0].send_time || "18:00";
-        document.getElementById("notifEnabled").checked = Boolean(rows[0].is_enabled);
-      }
-    }
 
     statCats.textContent = cachedCategories.length;
     statItems.textContent = cachedItems.length;
@@ -546,43 +527,3 @@ window.deleteCategory = async (id) => {
     showToast("تعذر حذف القسم");
   }
 };
-
-notifSettingsForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const cfg = window.SUPABASE_CONFIG;
-  const payload = {
-    id: 1,
-    title: document.getElementById("notifTitle").value.trim(),
-    body: document.getElementById("notifBody").value.trim(),
-    send_time: document.getElementById("notifTime").value || "18:00",
-    is_enabled: document.getElementById("notifEnabled").checked
-  };
-  const res = await fetch(`${cfg.url}/rest/v1/notification_settings?id=eq.1`, {
-    method: "PATCH",
-    headers: getHeaders({ "Content-Type": "application/json", Prefer: "return=minimal" }),
-    body: JSON.stringify(payload)
-  });
-  if (res.ok) showToast("تم حفظ إعدادات الإشعار التلقائي ✓");
-  else showToast("تعذر حفظ الإعدادات");
-});
-
-instantNotifForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const cfg = window.SUPABASE_CONFIG;
-  const title = document.getElementById("instantNotifTitle").value.trim();
-  const body = document.getElementById("instantNotifBody").value.trim();
-  if (!title || !body) return showToast("أدخل عنوان ونص الإشعار");
-
-  const res = await fetch(`${cfg.url}/functions/v1/send-push`, {
-    method: "POST",
-    headers: getHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify({ title, body })
-  });
-  if (res.ok) {
-    const data = await res.json().catch(() => ({}));
-    instantNotifForm.reset();
-    showToast(`تم إرسال الإشعار (${data.sent ?? 0}) بنجاح ✓`);
-  } else {
-    showToast("تعذر إرسال الإشعار");
-  }
-});

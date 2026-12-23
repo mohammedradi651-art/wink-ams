@@ -818,22 +818,12 @@ async function init() {
 
 init();
 
-// --- PWA تثبيت التطبيق والإشعارات السحابية ---
-const pwaActions = document.getElementById("pwaActions");
+// --- PWA تثبيت التطبيق ---
 const installAppBtn = document.getElementById("installAppBtn");
-const enablePushBtn = document.getElementById("enablePushBtn");
-const notifSettingsForm = document.getElementById("notifSettingsForm");
-const instantNotifForm = document.getElementById("instantNotifForm");
-
 let deferredInstallPrompt = null;
 let isAppInstalled = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 
 function updatePwaActionsVisibility() {
-  if (enablePushBtn) {
-    const granted = "Notification" in window && Notification.permission === "granted";
-    enablePushBtn.classList.toggle("is-active", granted);
-    enablePushBtn.title = granted ? "الإشعارات مفعّلة ✓" : "تفعيل الإشعارات";
-  }
   if (installAppBtn) {
     installAppBtn.classList.toggle("is-active", isAppInstalled);
     installAppBtn.title = isAppInstalled ? "التطبيق مثبّت ✓" : "تثبيت التطبيق";
@@ -871,114 +861,4 @@ if (installAppBtn) {
   });
 }
 
-function urlBase64ToUint8Array(base64String) {
-  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const rawData = atob(base64);
-  return Uint8Array.from([...rawData].map((c) => c.charCodeAt(0)));
-}
-
-async function subscribeCustomerPush() {
-  const cfg = window.SUPABASE_CONFIG;
-  if (!cfg?.vapidPublicKey) {
-    return showToast("أضف vapidPublicKey في supabase-config.js أولاً");
-  }
-  if (Notification.permission === "denied") {
-    return showToast("الإشعارات محظورة — فعّلها من أيقونة القفل بجانب الرابط");
-  }
-  const permission = await Notification.requestPermission();
-  updatePwaActionsVisibility();
-  if (permission !== "granted") {
-    return showToast("لم يتم السماح بالإشعارات");
-  }
-  const reg = await navigator.serviceWorker.ready;
-  const sub = await reg.pushManager.subscribe({
-    userVisibleOnly: true,
-    applicationServerKey: urlBase64ToUint8Array(cfg.vapidPublicKey)
-  });
-  const json = sub.toJSON();
-  const res = await fetch(`${cfg.url}/rest/v1/push_subscriptions`, {
-    method: "POST",
-    headers: getSupabaseHeaders({ "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" }),
-    body: JSON.stringify({
-      endpoint: json.endpoint,
-      p256dh: json.keys?.p256dh || "",
-      auth: json.keys?.auth || ""
-    })
-  });
-  if (res.ok) showToast("تم تفعيل الإشعارات بنجاح ✓");
-  else showToast("تعذر حفظ اشتراك الإشعارات");
-}
-
-if (enablePushBtn) {
-  enablePushBtn.addEventListener("click", () => {
-    if ("Notification" in window && Notification.permission === "granted") {
-      return showToast("الإشعارات مفعّلة بالفعل ✓");
-    }
-    subscribeCustomerPush();
-  });
-}
-
 updatePwaActionsVisibility();
-
-async function loadNotificationSettings() {
-  const cfg = window.SUPABASE_CONFIG;
-  try {
-    const res = await fetch(`${cfg.url}/rest/v1/notification_settings?id=eq.1&select=*`, {
-      headers: getSupabaseHeaders()
-    });
-    if (!res.ok) return;
-    const rows = await res.json();
-    if (rows && rows[0]) {
-      document.getElementById("notifTitle").value = rows[0].title || "";
-      document.getElementById("notifBody").value = rows[0].body || "";
-      document.getElementById("notifTime").value = rows[0].send_time || "18:00";
-      document.getElementById("notifEnabled").checked = Boolean(rows[0].is_enabled);
-    }
-  } catch {}
-}
-
-if (notifSettingsForm) {
-  loadNotificationSettings();
-  notifSettingsForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const cfg = window.SUPABASE_CONFIG;
-    const payload = {
-      id: 1,
-      title: document.getElementById("notifTitle").value.trim(),
-      body: document.getElementById("notifBody").value.trim(),
-      send_time: document.getElementById("notifTime").value || "18:00",
-      is_enabled: document.getElementById("notifEnabled").checked
-    };
-    const res = await fetch(`${cfg.url}/rest/v1/notification_settings?id=eq.1`, {
-      method: "PATCH",
-      headers: getSupabaseHeaders({ "Content-Type": "application/json", Prefer: "return=minimal" }),
-      body: JSON.stringify(payload)
-    });
-    if (res.ok) showToast("تم حفظ إعدادات الإشعار التلقائي ✓");
-    else showToast("تأكد من تنفيذ جدول notification_settings في Supabase");
-  });
-}
-
-if (instantNotifForm) {
-  instantNotifForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const cfg = window.SUPABASE_CONFIG;
-    const title = document.getElementById("instantNotifTitle").value.trim();
-    const body = document.getElementById("instantNotifBody").value.trim();
-    if (!title || !body) return showToast("أدخل عنوان ونص الإشعار");
-
-    const res = await fetch(`${cfg.url}/functions/v1/send-push`, {
-      method: "POST",
-      headers: getSupabaseHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ title, body })
-    });
-    if (res.ok) {
-      const data = await res.json().catch(() => ({}));
-      instantNotifForm.reset();
-      showToast(`تم إرسال الإشعار (${data.sent ?? 0}) بنجاح ✓`);
-    } else {
-      showToast("تأكد من نشر دالة send-push في Supabase");
-    }
-  });
-}
