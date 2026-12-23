@@ -8,7 +8,8 @@
   --line: rgba(255,255,255,.28);
   --white: #fffaf7;
 }
-* { box-sizing: border-box; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+.brand, .brand h1, .food-card, .category { user-select: none; -webkit-user-select: none; }
 html { scroll-behavior: smooth; overscroll-behavior: none; }
 body {
   margin: 0; min-height: 100vh; color: var(--white);
