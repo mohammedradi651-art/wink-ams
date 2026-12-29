@@ -41,8 +41,10 @@ let selectedCatId = null;
 let selectedItemIds = new Set();
 let editingItemId = null;
 let editingItemImage = "";
+let pendingItemImage = "";
 let editingCatId = null;
 let editingCatImage = "";
+let pendingCatImage = "";
 let toastTimer;
 
 function showToast(msg) {
@@ -144,18 +146,24 @@ function showPreview(box, src, label = "✓ تم اختيار الصورة بن�
   box.hidden = false;
 }
 
-function bindImagePreview(fileInput, previewBox) {
+function bindImagePreview(fileInput, previewBox, onReady) {
   fileInput.addEventListener("change", async () => {
     if (fileInput.files && fileInput.files[0]) {
-      const dataUrl = await fileToDataUrl(fileInput.files[0]);
-      showPreview(previewBox, dataUrl, "✓ تم اختيار الصورة بنجاح");
-      showToast("تم تجهيز الصورة بنجاح ✓");
+      try {
+        const dataUrl = await fileToDataUrl(fileInput.files[0]);
+        onReady(dataUrl);
+        showPreview(previewBox, dataUrl, "✓ تم اختيار الصورة بنجاح");
+        showToast("تم تجهيز الصورة بنجاح ✓");
+      } catch {
+        onReady("");
+        showToast("تعذر قراءة الصورة، جرّب صورة أخرى");
+      }
     }
   });
 }
 
-bindImagePreview(document.getElementById("itemImageFile"), itemImagePreview);
-bindImagePreview(document.getElementById("catImageFile"), catImagePreview);
+bindImagePreview(document.getElementById("itemImageFile"), itemImagePreview, (val) => { pendingItemImage = val; });
+bindImagePreview(document.getElementById("catImageFile"), catImagePreview, (val) => { pendingCatImage = val; });
 
 function sendWithProgress(url, method, bodyObj, progressWrap, fillEl, textEl, submitBtn) {
   return new Promise((resolve) => {
@@ -382,6 +390,7 @@ function resetItemForm() {
   addItemForm.reset();
   editingItemId = null;
   editingItemImage = "";
+  pendingItemImage = "";
   itemFormTitle.textContent = "إضافة صنف جديد";
   itemSubmitBtn.textContent = "إضافة الصنف";
   cancelItemEdit.hidden = true;
@@ -392,6 +401,7 @@ function resetCatForm() {
   addCategoryForm.reset();
   editingCatId = null;
   editingCatImage = "";
+  pendingCatImage = "";
   catFormTitle.textContent = "إضافة قسم جديد";
   catSubmitBtn.textContent = "إضافة القسم";
   cancelCatEdit.hidden = true;
@@ -446,21 +456,21 @@ addItemForm.addEventListener("submit", async (e) => {
   const textEl = document.getElementById("itemProgressText");
 
   if (!category_id || !name) return showToast("أكمل بيانات الصنف");
-  if (!(itemFile.files && itemFile.files[0]) && !editingItemId) return showToast("اختر صورة الصنف أولاً");
-
-  progressWrap.hidden = false;
-  fillEl.style.width = "5%";
-  textEl.textContent = "جاري تجهيز الصورة...";
-  itemSubmitBtn.disabled = true;
-
-  let image_url = "";
-  try {
-    image_url = itemFile.files && itemFile.files[0] ? await fileToDataUrl(itemFile.files[0]) : editingItemImage;
-  } catch {
-    progressWrap.hidden = true;
-    itemSubmitBtn.disabled = false;
-    return showToast("تعذر قراءة الصورة، جرّب صورة أخرى");
+  let image_url = pendingItemImage || (editingItemId ? editingItemImage : "");
+  if (!image_url && itemFile.files && itemFile.files[0]) {
+    progressWrap.hidden = false;
+    fillEl.style.width = "5%";
+    textEl.textContent = "جاري تجهيز الصورة...";
+    itemSubmitBtn.disabled = true;
+    try {
+      image_url = await fileToDataUrl(itemFile.files[0]);
+    } catch {
+      progressWrap.hidden = true;
+      itemSubmitBtn.disabled = false;
+      return showToast("تعذر قراءة الصورة، جرّب صورة أخرى");
+    }
   }
+  if (!image_url) return showToast("اختر صورة الصنف أولاً");
 
   const cfg = window.SUPABASE_CONFIG;
   const isEdit = Boolean(editingItemId);
@@ -501,8 +511,14 @@ addCategoryForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const name = document.getElementById("catName").value.trim();
   const catFile = document.getElementById("catImageFile");
-  let image_url = catFile.files && catFile.files[0] ? await fileToDataUrl(catFile.files[0]) : "";
-  if (!image_url && editingCatId) image_url = editingCatImage;
+  let image_url = pendingCatImage || (editingCatId ? editingCatImage : "");
+  if (!image_url && catFile.files && catFile.files[0]) {
+    try {
+      image_url = await fileToDataUrl(catFile.files[0]);
+    } catch {
+      return showToast("تعذر قراءة الصورة، جرّب صورة أخرى");
+    }
+  }
   if (!name || !image_url) return showToast("أدخل اسم القسم وصورته");
 
   const cfg = window.SUPABASE_CONFIG;
