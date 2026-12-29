@@ -208,14 +208,21 @@ async function loadAllData() {
   const cfg = window.SUPABASE_CONFIG;
   const headers = getHeaders();
   try {
-    const [catRes, itemRes, setRes] = await Promise.all([
-      fetch(`${cfg.url}/rest/v1/categories?select=*&order=sort_order.asc,id.asc`, { headers }),
-      fetch(`${cfg.url}/rest/v1/menu_items?select=*,categories(name)&is_available=eq.true&order=sort_order.asc,id.asc`, { headers }),
+    // المرحلة 1: جلب النصوص والأسعار بسرعة فائقة (~5 KB) بدون الصور
+    const [catFastRes, itemFastRes, setRes] = await Promise.all([
+      fetch(`${cfg.url}/rest/v1/categories?select=id,name,sort_order&order=sort_order.asc,id.asc`, { headers }),
+      fetch(`${cfg.url}/rest/v1/menu_items?select=id,name,price,category_id,sort_order,categories(name)&is_available=eq.true&order=sort_order.asc,id.asc`, { headers }),
       fetch(`${cfg.url}/rest/v1/store_settings?id=eq.1&select=whatsapp_number`, { headers })
     ]);
 
-    if (catRes.ok) cachedCategories = await catRes.json();
-    if (itemRes.ok) cachedItems = await itemRes.json();
+    if (catFastRes.ok) {
+      const oldCatImgs = new Map(cachedCategories.map((c) => [c.id, c.image_url]));
+      cachedCategories = (await catFastRes.json()).map((c) => ({ ...c, image_url: oldCatImgs.get(c.id) || "" }));
+    }
+    if (itemFastRes.ok) {
+      const oldItemImgs = new Map(cachedItems.map((i) => [i.id, i.image_url]));
+      cachedItems = (await itemFastRes.json()).map((i) => ({ ...i, image_url: oldItemImgs.get(i.id) || "" }));
+    }
     if (setRes.ok) {
       const sRows = await setRes.json();
       if (sRows?.[0]?.whatsapp_number && whatsappInput) {
@@ -226,6 +233,34 @@ async function loadAllData() {
     statCats.textContent = cachedCategories.length;
     statItems.textContent = cachedItems.length;
     renderDashboard();
+
+    // المرحلة 2: جلب الصور للأقسام والأصناف الناقصة في الخلفية
+    if (cachedCategories.some((c) => !c.image_url)) {
+      const catImgRes = await fetch(`${cfg.url}/rest/v1/categories?select=id,image_url`, { headers });
+      if (catImgRes.ok) {
+        const map = new Map((await catImgRes.json()).map((c) => [c.id, c.image_url]));
+        cachedCategories = cachedCategories.map((c) => ({ ...c, image_url: map.get(c.id) || c.image_url }));
+        renderDashboard();
+      }
+    }
+
+    const missingItems = cachedItems.filter((i) => !i.image_url);
+    const orderedMissing = [
+      ...missingItems.filter((i) => i.category_id === selectedCatId),
+      ...missingItems.filter((i) => i.category_id !== selectedCatId)
+    ];
+
+    await Promise.all(orderedMissing.map(async (item) => {
+      try {
+        const r = await fetch(`${cfg.url}/rest/v1/menu_items?id=eq.${item.id}&select=image_url`, { headers });
+        if (!r.ok) return;
+        const rows = await r.json();
+        if (rows?.[0]?.image_url) {
+          item.image_url = rows[0].image_url;
+          if (item.category_id === selectedCatId) renderItemsList();
+        }
+      } catch {}
+    }));
   } catch {
     showToast("تعذر الاتصال بقاعدة البيانات");
   }
