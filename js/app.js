@@ -484,7 +484,7 @@ const pmQtyMinus = document.getElementById("pmQtyMinus");
 const pmQtyPlus = document.getElementById("pmQtyPlus");
 const pmWhatsappBtn = document.getElementById("pmWhatsappBtn");
 
-let storeWhatsapp = "967770326828";
+let storeWhatsapp = "967777964275";
 let currentProduct = null;
 let currentQty = 1;
 

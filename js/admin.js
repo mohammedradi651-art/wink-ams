@@ -1,4 +1,4 @@
-const ADMIN_PIN = "770326828";
+const ADMIN_PIN = "777964275";
 const SESSION_KEY = "wenak_admin_unlocked";
 
 const pinGate = document.getElementById("pinGate");

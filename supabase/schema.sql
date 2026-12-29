@@ -114,7 +114,7 @@ on conflict (id) do nothing;
 -- 7. جدول إعدادات المتجر (رقم الواتساب)
 create table if not exists public.store_settings (
   id int primary key default 1,
-  whatsapp_number text not null default '967770326828',
+  whatsapp_number text not null default '967777964275',
   updated_at timestamptz default now()
 );
 
@@ -130,5 +130,5 @@ create policy "Allow public write store_settings"
   with check (true);
 
 insert into public.store_settings (id, whatsapp_number)
-values (1, '967770326828')
+values (1, '967777964275')
 on conflict (id) do nothing;
