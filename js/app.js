@@ -469,6 +469,7 @@ window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
   updatePwaActionsVisibility();
+});
 
 // --- نافذة تفاصيل المنتج والطلب عبر واتساب ---
 const productModal = document.getElementById("productModal");
@@ -670,4 +671,3 @@ function renderCart() {
 }
 
 renderCart();
-});
