@@ -188,10 +188,18 @@ async function loadFromSupabase() {
       const oldItemImgMap = new Map(cachedItems.map((i) => [i.id, i.image_url]));
 
       const isFirstLoad = !cachedCategories.length;
+      const changed =
+        cachedCategories.length !== fastCats.length ||
+        cachedItems.length !== fastItems.length ||
+        fastItems.some((fi, idx) => {
+          const ci = cachedItems[idx];
+          return !ci || ci.id !== fi.id || ci.name !== fi.name || Number(ci.price) !== Number(fi.price) || ci.category_id !== fi.category_id;
+        });
+
       cachedCategories = fastCats.map((c) => ({ ...c, image_url: oldCatImgMap.get(c.id) || "" }));
       cachedItems = fastItems.map((i) => ({ ...i, image_url: oldItemImgMap.get(i.id) || "" }));
 
-      if (isFirstLoad) {
+      if (isFirstLoad || changed) {
         renderCategories(cachedCategories);
         renderMenuItems(cachedItems);
         filterMenu();
@@ -604,7 +612,6 @@ function addToCart(item, qty = 1) {
   else cart.push({ id: item.id, name: item.name, price: Number(item.price), image_url: item.image_url || "", qty });
   saveCart();
   renderCart();
-  showToast(`تمت إضافة ${item.name} للسلة ✓`);
   openCartDrawer();
 }
 
