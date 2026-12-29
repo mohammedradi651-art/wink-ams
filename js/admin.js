@@ -406,9 +406,26 @@ addItemForm.addEventListener("submit", async (e) => {
   const name = document.getElementById("itemName").value.trim();
   const price = Number(document.getElementById("itemPrice").value);
   const itemFile = document.getElementById("itemImageFile");
-  let image_url = itemFile.files && itemFile.files[0] ? await fileToDataUrl(itemFile.files[0]) : "";
-  if (!image_url && editingItemId) image_url = editingItemImage;
-  if (!category_id || !name || !image_url) return showToast("أكمل بيانات الصنف والصورة");
+  const progressWrap = document.getElementById("itemUploadProgress");
+  const fillEl = document.getElementById("itemProgressFill");
+  const textEl = document.getElementById("itemProgressText");
+
+  if (!category_id || !name) return showToast("أكمل بيانات الصنف");
+  if (!(itemFile.files && itemFile.files[0]) && !editingItemId) return showToast("اختر صورة الصنف أولاً");
+
+  progressWrap.hidden = false;
+  fillEl.style.width = "5%";
+  textEl.textContent = "جاري تجهيز الصورة...";
+  itemSubmitBtn.disabled = true;
+
+  let image_url = "";
+  try {
+    image_url = itemFile.files && itemFile.files[0] ? await fileToDataUrl(itemFile.files[0]) : editingItemImage;
+  } catch {
+    progressWrap.hidden = true;
+    itemSubmitBtn.disabled = false;
+    return showToast("تعذر قراءة الصورة، جرّب صورة أخرى");
+  }
 
   const cfg = window.SUPABASE_CONFIG;
   const isEdit = Boolean(editingItemId);

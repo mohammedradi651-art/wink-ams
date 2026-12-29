@@ -251,7 +251,7 @@ button { cursor: pointer; }
 .cart-item-info strong { display:block; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .cart-item-info span { font-size:12px; color:#fde68a; }
 .cart-item-qty { display:flex; align-items:center; gap:6px; }
-.cart-item-qty button { width:24px; height:24px; border-radius:7px; border:0; background:rgba(255,255,255,.16); color:#fff; font-weight:800; }
+.cart-item-qty button { width:30px; height:30px; border-radius:8px; border:0; background:rgba(255,255,255,.18); color:#fff; font-weight:800; font-size:16px; touch-action:manipulation; }
 .cart-item-qty span { min-width:16px; text-align:center; font-size:13px; font-weight:700; }
 .cart-footer { border-top:1px solid var(--line); padding-top:12px; display:flex; flex-direction:column; gap:10px; }
 .cart-total-row { display:flex; align-items:center; justify-content:space-between; font-size:16px; }
