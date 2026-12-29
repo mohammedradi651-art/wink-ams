@@ -480,9 +480,18 @@ addItemForm.addEventListener("submit", async (e) => {
   );
 
   if (res.ok) {
+    const savedRow = Array.isArray(res.data) ? res.data[0] : null;
+    if (savedRow) {
+      const catObj = cachedCategories.find((c) => c.id === category_id);
+      const enriched = { ...savedRow, categories: { name: catObj?.name || "" } };
+      if (isEdit) cachedItems = cachedItems.map((i) => (i.id === savedRow.id ? enriched : i));
+      else cachedItems = [...cachedItems, enriched];
+      statItems.textContent = cachedItems.length;
+      renderItemsList();
+    }
     resetItemForm();
     showToast(isEdit ? "تم تعديل الصنف بنجاح ✓" : "تمت إضافة الصنف بنجاح ✓");
-    await loadAllData();
+    loadAllData();
   } else {
     showToast(isEdit ? "تعذر تعديل الصنف" : "تعذر إضافة الصنف");
   }
@@ -512,9 +521,16 @@ addCategoryForm.addEventListener("submit", async (e) => {
   );
 
   if (res.ok) {
+    const savedCat = Array.isArray(res.data) ? res.data[0] : null;
+    if (savedCat) {
+      if (isEdit) cachedCategories = cachedCategories.map((c) => (c.id === savedCat.id ? savedCat : c));
+      else cachedCategories = [...cachedCategories, savedCat];
+      statCats.textContent = cachedCategories.length;
+      renderDashboard();
+    }
     resetCatForm();
     showToast(isEdit ? "تم تعديل القسم بنجاح ✓" : "تمت إضافة القسم بنجاح ✓");
-    await loadAllData();
+    loadAllData();
   } else {
     showToast(isEdit ? "تعذر تعديل القسم" : "تعذر إضافة القسم");
   }
@@ -569,9 +585,11 @@ window.deleteItem = async (id) => {
   const cfg = window.SUPABASE_CONFIG;
   const res = await fetch(`${cfg.url}/rest/v1/menu_items?id=eq.${id}`, { method: "DELETE", headers: getHeaders() });
   if (res.ok) {
+    cachedItems = cachedItems.filter((i) => i.id !== id);
+    statItems.textContent = cachedItems.length;
     if (editingItemId === id) resetItemForm();
+    renderItemsList();
     showToast("تم حذف الصنف بنجاح ✓");
-    await loadAllData();
   } else {
     showToast("تعذر حذف الصنف");
   }
@@ -581,9 +599,13 @@ window.deleteCategory = async (id) => {
   const cfg = window.SUPABASE_CONFIG;
   const res = await fetch(`${cfg.url}/rest/v1/categories?id=eq.${id}`, { method: "DELETE", headers: getHeaders() });
   if (res.ok) {
+    cachedCategories = cachedCategories.filter((c) => c.id !== id);
+    cachedItems = cachedItems.filter((i) => i.category_id !== id);
+    statCats.textContent = cachedCategories.length;
+    statItems.textContent = cachedItems.length;
     if (editingCatId === id) resetCatForm();
+    renderDashboard();
     showToast("تم حذف القسم بنجاح ✓");
-    await loadAllData();
   } else {
     showToast("تعذر حذف القسم");
   }
