@@ -19,7 +19,7 @@ const adminItemsList = document.getElementById("adminItemsList");
 const adminCategoriesList = document.getElementById("adminCategoriesList");
 
 const ADMIN_PIN = "5588";
-const CACHE_KEY = "wenak_menu_cache_v1";
+const CACHE_KEY = "wenak_menu_cache_v2";
 
 function openMenuDB() {
   return new Promise((resolve, reject) => {
@@ -188,8 +188,13 @@ async function loadFromSupabase() {
       const oldItemImgMap = new Map(cachedItems.map((i) => [i.id, i.image_url]));
 
       const isFirstLoad = !cachedCategories.length;
-      const changed =
+      const catsChanged =
         cachedCategories.length !== fastCats.length ||
+        fastCats.some((fc, idx) => {
+          const cc = cachedCategories[idx];
+          return !cc || cc.id !== fc.id || cc.name !== fc.name;
+        });
+      const itemsChanged =
         cachedItems.length !== fastItems.length ||
         fastItems.some((fi, idx) => {
           const ci = cachedItems[idx];
@@ -199,28 +204,36 @@ async function loadFromSupabase() {
       cachedCategories = fastCats.map((c) => ({ ...c, image_url: oldCatImgMap.get(c.id) || "" }));
       cachedItems = fastItems.map((i) => ({ ...i, image_url: oldItemImgMap.get(i.id) || "" }));
 
-      if (isFirstLoad || changed) {
+      if (isFirstLoad || catsChanged || itemsChanged) {
         renderCategories(cachedCategories);
         renderMenuItems(cachedItems);
         filterMenu();
       }
     }
 
-    // المرحلة 2: جلب الصور فقط للأقسام أو الأصناف الجديدة التي ليس لها صورة في الكاش
-    const missingCatImgs = cachedCategories.some((c) => !c.image_url);
-    if (missingCatImgs) {
-      const catImgRes = await fetch(`${cfg.url}/rest/v1/categories?select=id,image_url`, { headers });
-      if (catImgRes.ok) {
-        const catImgs = await catImgRes.json();
-        const catImgMap = new Map(catImgs.map((c) => [c.id, c.image_url]));
-        cachedCategories = cachedCategories.map((c) => ({ ...c, image_url: catImgMap.get(c.id) || c.image_url }));
+    // المرحلة 2: مطابقة ومزامنة جميع الصور في الخلفية لضمان ظهور أي صورة معدّلة فوراً
+    const catImgRes = await fetch(`${cfg.url}/rest/v1/categories?select=id,image_url`, { headers });
+    if (catImgRes.ok) {
+      const catImgs = await catImgRes.json();
+      let anyCatImgChanged = false;
+      const catImgMap = new Map(catImgs.map((c) => [c.id, c.image_url]));
+      cachedCategories = cachedCategories.map((c) => {
+        const fresh = catImgMap.get(c.id);
+        if (fresh && fresh !== c.image_url) {
+          anyCatImgChanged = true;
+          return { ...c, image_url: fresh };
+        }
+        return c;
+      });
+      if (anyCatImgChanged) {
         renderCategories(cachedCategories);
+        filterMenu();
       }
     }
 
-    // جلب صور الأصناف الناقصة فقط (القسم الظاهر حالياً بالتوازي أولاً، ثم الباقي)
-    const activeIds = cachedItems.filter((i) => !i.image_url && (i.categories?.name || "") === selectedCategory).map((i) => i.id);
-    const otherIds = cachedItems.filter((i) => !i.image_url && (i.categories?.name || "") !== selectedCategory).map((i) => i.id);
+    // جلب ومزامنة صور الأصناف (القسم الظاهر حالياً أولاً ثم الباقي)
+    const activeIds = cachedItems.filter((i) => (i.categories?.name || "") === selectedCategory).map((i) => i.id);
+    const otherIds = cachedItems.filter((i) => (i.categories?.name || "") !== selectedCategory).map((i) => i.id);
 
     async function fetchAndApplyItemImage(id) {
       try {
@@ -230,15 +243,16 @@ async function loadFromSupabase() {
         const imgUrl = rows?.[0]?.image_url;
         if (!imgUrl) return;
         const targetItem = cachedItems.find((i) => i.id === id);
-        if (targetItem) targetItem.image_url = imgUrl;
-        const card = foodGrid.querySelector(`.food-card[data-name="${CSS.escape(targetItem?.name || "")}"]`);
+        if (!targetItem || targetItem.image_url === imgUrl) return;
+        targetItem.image_url = imgUrl;
+        const card = foodGrid.querySelector(`.food-card[data-name="${CSS.escape(targetItem.name)}"]`);
         if (card) {
           const placeholder = card.querySelector(".food-image");
           if (placeholder && placeholder.tagName !== "IMG") {
             const img = document.createElement("img");
             img.className = "food-image";
             img.src = imgUrl;
-            img.alt = targetItem?.name || "";
+            img.alt = targetItem.name;
             img.loading = "lazy";
             img.decoding = "async";
             placeholder.replaceWith(img);
